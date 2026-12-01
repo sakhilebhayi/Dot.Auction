@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Broadcast;
 use Tests\TestCase;
 
 /**
@@ -54,14 +55,33 @@ class BidBroadcastPrivacyTest extends TestCase
         );
     }
 
-    public function test_bid_events_use_the_public_auction_channel_and_notifications_use_a_private_one(): void
+    public function test_bid_events_use_a_private_auction_channel_that_only_lot_viewers_may_join(): void
     {
-        // Documents the current design (public channel: anyone with the Reverb app key can listen), so a change to it is deliberate.
+        // EA-5 (L-04): private. Before, anyone holding the Reverb app key could listen without an account.
         $auction = Auction::factory()->create();
         $bid = Bid::forceCreate(['auction_id' => $auction->id, 'bidder_id' => User::factory()->create()->id, 'amount' => 220, 'is_winning' => true]);
         $channels = (new BidPlaced($bid))->broadcastOn();
 
-        $this->assertInstanceOf(Channel::class, $channels[0]);
-        $this->assertNotInstanceOf(PrivateChannel::class, $channels[0]);
+        $this->assertInstanceOf(PrivateChannel::class, $channels[0]);
+        $this->assertSame('private-auction.'.$auction->id, $channels[0]->name);
+    }
+
+    public function test_the_auction_channel_admits_who_may_see_the_lot_and_refuses_a_draft_to_others(): void
+    {
+        $seller = User::factory()->create();
+        $viewer = User::factory()->create();
+        $live = Auction::factory()->create(['seller_id' => $seller->id, 'status' => 'active']);
+        $draft = Auction::factory()->create(['seller_id' => $seller->id, 'status' => 'draft']);
+        $authorise = function (User $user, string $id) {
+            $callback = Broadcast::driver()->getChannels()->get('auction.{auctionId}');
+
+            return (bool) $callback($user, $id);
+        };
+
+        $this->assertTrue($authorise($viewer, (string) $live->id));
+        $this->assertFalse($authorise($viewer, (string) $draft->id));
+        $this->assertTrue($authorise($seller, (string) $draft->id));
+        $this->assertFalse($authorise($viewer, '999999'));
+        $this->assertFalse($authorise($viewer, '1 or 1=1'));
     }
 }
