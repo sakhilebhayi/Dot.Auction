@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\DataExportController;
 use App\Http\Controllers\Auctions\AuctionController;
 use App\Http\Controllers\Auctions\AuctionImageController;
 use App\Http\Controllers\Auth\EcosystemAuthController;
@@ -34,6 +35,8 @@ use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
 
 Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
+    // EA-3 (L-07): each call looks a token up and redeems it with InfoDot; a script must not be able to hammer either.
+    ->middleware('throttle:20,1,ecosystem-auth')
     ->withoutMiddleware(['Illuminate\Foundation\Http\Middleware\PreventRequestForgery', 'Illuminate\Foundation\Http\Middleware\VerifyCsrfToken', 'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken'])->name('ecosystem.auth');
 
 // Links minted before the token moved into a POST body carried it in the URL. They are no longer honoured:
@@ -138,6 +141,16 @@ Route::middleware([
     Route::get('/watchlist', [BuyerWatchlistController::class, 'index'])->name('buyer.watchlist');
     Route::delete('/watchlist/{auction}', [BuyerWatchlistController::class, 'destroy'])->middleware('throttle:writes')->name('buyer.watchlist.destroy');
     Route::get('/won', [BuyerWonController::class, 'index'])->name('buyer.won');
+
+    // EA-3: "sign in again" before deleting an InfoDot account (App\Livewire\Profile\DeleteUserForm). Comes back to the profile.
+    Route::get('/account/sign-in-again', function (Request $request) {
+        $request->session()->put('url.intended', route('profile.show', [], false));
+
+        return redirect()->route('dotsso.login');
+    })->middleware('throttle:6,1')->name('account.reauthenticate');
+
+    // EA-3 (M-04): a copy of everything Dot.Auction holds about the signed-in person, as one JSON file.
+    Route::get('/account/export', DataExportController::class)->middleware('throttle:6,1')->name('account.export');
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:writes')->name('notifications.read-all');

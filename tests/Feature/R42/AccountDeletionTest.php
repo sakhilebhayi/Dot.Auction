@@ -3,6 +3,7 @@
 namespace Tests\Feature\R42;
 
 use App\Actions\Jetstream\DeleteUser;
+use App\Livewire\Profile\DeleteUserForm;
 use App\Models\Auction;
 use App\Models\AuctionImage;
 use App\Models\AuctionSettlement;
@@ -21,7 +22,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Laravel\Jetstream\Http\Livewire\DeleteUserForm;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsSettlements;
 use Tests\TestCase;

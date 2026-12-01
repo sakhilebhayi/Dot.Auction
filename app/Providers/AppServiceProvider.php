@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Livewire\Profile\DeleteUserForm;
 use App\Services\DisplayTime;
 use App\Services\InfoDot\E2eFakeIdentityClient;
 use App\Services\InfoDot\IdentityClient;
@@ -9,6 +10,7 @@ use App\Services\Paystack\E2eFakePaystackClient;
 use App\Services\Paystack\PaystackClient;
 use App\Support\EssentialCron;
 use Carbon\Carbon as BaseCarbon;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -58,6 +61,17 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('localtime', fn (string $expression) => "<?php echo e(\\App\\Services\\DisplayTime::format({$expression})); ?>");
 
         Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
+
+        // EA-3: when this session last signed in (any route: InfoDot or local). Account deletion for InfoDot people needs a
+        // recent one, in place of a password they never had (App\Livewire\Profile\DeleteUserForm).
+        Event::listen(Login::class, function (): void {
+            if (app()->bound('session.store')) {
+                session()->put(DeleteUserForm::SIGNED_IN_AT, now()->getTimestamp());
+            }
+        });
+
+        // Jetstream registers its own delete form while booting; this replaces it once everything has booted.
+        $this->app->booted(fn () => Livewire::component('profile.delete-user-form', DeleteUserForm::class));
 
         // Per-person limits (the signed-in user, else the IP address). Generous for a human, small for a script.
         $person = fn (Request $request): string => $request->user()?->getAuthIdentifier() ? 'u'.$request->user()->getAuthIdentifier() : 'ip'.$request->ip();

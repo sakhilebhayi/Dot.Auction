@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Auction;
 use App\Models\User;
+use App\Services\Auctions\LotBrowser;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Auth\Access\Response;
 
@@ -31,13 +32,14 @@ class AuctionPolicy
      */
     public function view(User $user, Auction $auction): bool|Response
     {
-        if ($auction->status === 'draft') {
-            // 404, not 403: a draft's id must look exactly like an id that does not exist, or any signed-in user
-            // could count other sellers' drafts by walking the ids.
-            return $user->id === $auction->seller_id ? true : Response::denyAsNotFound();
+        if ($user->id === $auction->seller_id) {
+            return true;
         }
 
-        return true;
+        // EA-3 (L-06): an allow-list, the same one the browse list uses. Only published states are public; a draft, or any
+        // state added later and not listed there, is private to its seller. 404, not 403: such an id must look exactly
+        // like an id that does not exist, or any signed-in user could count other sellers' drafts by walking the ids.
+        return in_array($auction->status, LotBrowser::PUBLIC_STATUSES, true) ? true : Response::denyAsNotFound();
     }
 
     /**
