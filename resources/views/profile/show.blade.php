@@ -16,6 +16,8 @@
 
         @livewire('profile.logout-other-browser-sessions-form')
 
+        @include('profile.export-data')
+
         @if (Laravel\Jetstream\Jetstream::hasAccountDeletionFeatures())
             @livewire('profile.delete-user-form')
         @endif

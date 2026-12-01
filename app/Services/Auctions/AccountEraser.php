@@ -132,7 +132,17 @@ class AccountEraser
                 DB::table('sessions')->where('user_id', $locked->id)->delete();
             }
 
+            // EA-3 (H-03): the InfoDot link is personal data too. Kept, the next InfoDot sign-in landed straight back in
+            // this "Former member" row with its bids and wins, so the record was pseudonymised, not erased. Without the uuid
+            // (and with the claim codes gone) a later sign-in makes a new, empty account.
+            if (Schema::hasTable('dotsso_claims')) {
+                DB::table('dotsso_claims')
+                    ->where(fn ($q) => $q->where('user_key', (string) $locked->getKey())->orWhere('email', $locked->email))
+                    ->delete();
+            }
+
             $locked->forceFill([
+                'infodot_user_uuid' => null,
                 'name' => self::FORMER_NAME,
                 'email' => self::placeholderEmail($locked),
                 'email_verified_at' => null,

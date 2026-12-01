@@ -37,6 +37,8 @@ final class SignedInSmoke
         'user/two-factor-secret-key' => 'needs a recent password confirmation and 2FA set up',
         'user/confirm-password' => "Fortify's own page; it redirects when a password confirmation is still fresh, so its status depends on the session",
         'user/confirmed-password-status' => 'JSON status, not a page',
+        'account/export' => 'a JSON file download, not a page; covered by DataExportTest',
+        'account/sign-in-again' => 'redirects to InfoDot sign-in (needs DOTSSO_ENABLED); covered by InfoDotAccountDeletionTest',
     ];
 
     /** @var array<string, mixed> */
