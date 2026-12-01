@@ -305,7 +305,7 @@ class BidPanelFlowTest extends TestCase
 
         config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.key' => 'k', 'auction.realtime.enabled' => true]);
         $auction = $this->lot();
-        $this->assertSame(['echo:auction.'.$auction->id.',.bid.placed' => 'refreshState'], $this->listenersOf($auction));
+        $this->assertSame(['echo-private:auction.'.$auction->id.',.bid.placed' => 'refreshState'], $this->listenersOf($auction));
 
         config(['auction.realtime.enabled' => false]);
         $this->assertSame([], $this->listenersOf($auction));

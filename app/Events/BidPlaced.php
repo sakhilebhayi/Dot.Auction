@@ -3,8 +3,9 @@
 namespace App\Events;
 
 use App\Models\Bid;
-use Illuminate\Broadcasting\Channel;
+use App\Support\Realtime;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -16,14 +17,19 @@ class BidPlaced implements ShouldBroadcast
     public function __construct(public readonly Bid $bid) {}
 
     /**
-     * Public, not private: AuctionPolicy::view() already treats a
-     * published auction (and its bids) as visible to any authenticated
-     * user, matching a public marketplace listing -- there's nothing this
-     * channel needs to gate that the HTTP page doesn't already show.
+     * EA-5 (L-04): private. Every lot page needs a sign-in, so the live feed does too: the channel is authorised with the
+     * same AuctionPolicy::view() as the page (routes/channels.php). A public channel let anyone who could reach the socket
+     * server read every lot's bids without an account.
      */
     public function broadcastOn(): array
     {
-        return [new Channel('auction.'.$this->bid->auction_id)];
+        return [new PrivateChannel('auction.'.$this->bid->auction_id)];
+    }
+
+    /** Nothing is queued while there is no real broadcaster (the shared host runs `log`): it would only do work for nobody. */
+    public function broadcastWhen(): bool
+    {
+        return Realtime::enabled();
     }
 
     /**
@@ -45,7 +51,7 @@ class BidPlaced implements ShouldBroadcast
         return [
             'auction_id' => $this->bid->auction_id,
             'amount' => $this->bid->amount,
-            // Masked, like the bid history: this goes out on a public channel, so it must not carry full names.
+            // Masked, like the bid history on the page: never full names.
             'bidder' => $this->bid->bidder->maskedName(),
             'current_price' => $this->bid->auction->current_price,
             'ends_at' => $this->bid->auction->ends_at->toIso8601String(),

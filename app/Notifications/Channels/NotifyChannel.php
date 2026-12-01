@@ -35,6 +35,13 @@ class NotifyChannel
                 return;
             }
 
+            // EA-5: Dot.Notify refuses an event missing from its catalogue; posting it would only fail three times.
+            if (! in_array($event['event'], (array) config('notify.events', NotifyClient::CATALOGUE), true)) {
+                Log::info('Notify event not posted: not in notify.events (Dot.Notify catalogue).', ['event' => $event['event']]);
+
+                return;
+            }
+
             $client->queue($notifiable, $event['event'], $event['subject'], $event['bucket'], $event['data']);
         } catch (Throwable $e) {
             Log::warning('Could not hand a notification to Dot.Notify.', ['notification' => class_basename($notification), 'error' => class_basename($e)]);

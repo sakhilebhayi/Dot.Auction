@@ -29,4 +29,14 @@ class SettlementPaymentOpenedNotification extends Notification
             'Payment is now open for '.$this->lot($this->settlement).' ('.$this->settlement->amount()."). Pay within {$hours} hours from its payment page.".$this->testModeNote(),
         );
     }
+
+    /**
+     * EA-5: the email copy through Dot.Notify, or null where only the in-app notice applies.
+     *
+     * @return array{event: string, subject: string, bucket: string, data: array<string, string>}|null
+     */
+    public function toNotifyEvent(object $notifiable): ?array
+    {
+        return $this->settlementEvent('auction.payment_due', ['due_at' => (string) $this->settlement->payment_due_at?->toIso8601String()]);
+    }
 }

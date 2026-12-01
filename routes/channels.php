@@ -1,22 +1,26 @@
 <?php
 
+use App\Models\Auction;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Gate;
 
 /*
 |--------------------------------------------------------------------------
 | Broadcast Channels
 |--------------------------------------------------------------------------
 |
-| App\Events\BidPlaced broadcasts on a public "auction.{id}" channel, not
-| a private one -- AuctionPolicy::view() already treats a published
-| auction (and its bids) as visible to any authenticated user, matching a
-| public marketplace listing. No authorization callback is needed for a
-| public channel, so it's not registered here.
-|
-| The only private channel is the default Laravel broadcast notification
-| channel, used by OutbidNotification and the Notification Bell.
+| App\Events\BidPlaced broadcasts on a PRIVATE "auction.{id}" channel (EA-5),
+| authorised with AuctionPolicy::view() below. The user channel carries
+| OutbidNotification and the Notification Bell.
 |
 */
+
+// EA-5 (L-04): a lot's live bid feed, for whoever may open the lot's page (AuctionPolicy::view, which hides drafts).
+Broadcast::channel('auction.{auctionId}', function ($user, $auctionId) {
+    $auction = is_string($auctionId) && ctype_digit($auctionId) ? Auction::query()->find((int) $auctionId) : null;
+
+    return $auction !== null && Gate::forUser($user)->allows('view', $auction);
+});
 
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return is_string($id) && ctype_digit($id) && $user->id === (int) $id;
