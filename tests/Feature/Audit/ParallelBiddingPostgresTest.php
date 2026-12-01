@@ -33,9 +33,7 @@ class ParallelBiddingPostgresTest extends TestCase
     {
         parent::setUp();
 
-        if (DB::connection()->getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Needs PostgreSQL: row locks and several real connections.');
-        }
+        $this->prepareDatabase();
 
         if (! function_exists('proc_open')) {
             $this->markTestSkipped('proc_open is disabled.');
@@ -46,9 +44,23 @@ class ParallelBiddingPostgresTest extends TestCase
         }
     }
 
+    /** Skips unless the database can be shared by several real connections. The SQLite variant overrides this. */
+    protected function prepareDatabase(): void
+    {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Needs PostgreSQL: row locks and several real connections.');
+        }
+    }
+
+    /** @return array<string, string> the environment each worker process boots with */
+    protected function childEnv(): array
+    {
+        return array_merge(getenv(), ['APP_ENV' => 'testing']);
+    }
+
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'pgsql' && Schema::hasTable('auctions')) {
+        if (in_array(DB::connection()->getDriverName(), ['pgsql', 'sqlite'], true) && Schema::hasTable('auctions') && $this->auctionIds !== []) {
             DB::table('notifications')->whereIn('notifiable_id', $this->userIds)->delete();
             DB::table('auctions')->whereIn('id', $this->auctionIds)->delete();
             DB::table('auction_categories')->whereIn('id', $this->categoryIds)->delete();
@@ -83,7 +95,7 @@ class ParallelBiddingPostgresTest extends TestCase
     private function race(Auction $auction, array $jobs): array
     {
         $startAt = microtime(true) + 3.0;
-        $env = array_merge(getenv(), ['APP_ENV' => 'testing']);
+        $env = $this->childEnv();
         $processes = [];
 
         foreach ($jobs as $i => $job) {

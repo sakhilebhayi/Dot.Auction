@@ -43,20 +43,10 @@ class SettlementPayer
 
         $id = $settlement instanceof AuctionSettlement ? $settlement->getKey() : $settlement;
 
-        return DB::transaction(function () use ($id, $user) {
-            $locked = AuctionSettlement::query()->lockForUpdate()->find($id);
-
-            if ($locked === null || ! $locked->isWinner($user)) {
-                throw new SettlementActionRejected('Only the winner can pay for this sale.');
-            }
-
-            if ($locked->isPaid()) {
-                throw new SettlementActionRejected('This sale is already paid. Nothing more is due.');
-            }
-
-            if (! $locked->isPayable()) {
-                throw new SettlementActionRejected('This sale was cancelled by the seller. Nothing is due.');
-            }
+        // 1. Under the settlement lock: decide, and either reuse a live checkout or record a new attempt. The attempt row is
+        //    committed before Paystack is called, so the reference exists even if this request dies mid-call.
+        [$payment, $settlementRow] = DB::transaction(function () use ($id, $user) {
+            $locked = $this->lockPayable($id, $user);
 
             SettlementPayment::query()
                 ->where('settlement_id', $locked->id)
@@ -73,7 +63,19 @@ class SettlementPayer
                 ->first();
 
             if ($live !== null) {
-                return $live;
+                return [$live, $locked];
+            }
+
+            // Another request is asking Paystack for a checkout right now (double click, second tab): do not open a second one.
+            $preparing = SettlementPayment::query()
+                ->where('settlement_id', $locked->id)
+                ->where('status', SettlementPayment::INITIATED)
+                ->whereNull('authorization_url')
+                ->where('created_at', '>', now()->subSeconds(self::PREPARING_SECONDS))
+                ->exists();
+
+            if ($preparing) {
+                throw new SettlementActionRejected('Your payment is being prepared. Please try again in a moment.');
             }
 
             $payment = SettlementPayment::forceCreate([
@@ -87,23 +89,80 @@ class SettlementPayer
                 'expires_at' => now()->addMinutes($this->config->attemptTtlMinutes()),
             ]);
 
+            return [$payment, $locked];
+        });
+
+        if ($payment->authorization_url !== null) {
+            return $payment;
+        }
+
+        // 2. Outside any transaction: the Paystack call can take seconds, and on SQLite an open write transaction blocks every
+        //    other writer (bids included) for that long (EA-2, M-06).
+        try {
             $result = $this->client->initializeTransaction(
                 email: (string) $user->email,
-                amountCents: $locked->amount_cents,
-                currency: $locked->currency,
+                amountCents: $settlementRow->amount_cents,
+                currency: $settlementRow->currency,
                 reference: $payment->reference,
-                callbackUrl: $this->callbackUrl($locked),
-                metadata: ['settlement_id' => $locked->id, 'auction_id' => $locked->auction_id],
+                callbackUrl: $this->callbackUrl($settlementRow),
+                metadata: ['settlement_id' => $settlementRow->id, 'auction_id' => $settlementRow->auction_id],
             );
 
             if ($result->reference !== $payment->reference) {
                 throw new PaymentGatewayException('Paystack sent an answer this app could not understand. Nothing was charged. Please try again later.', 'unexpected_response', true);
             }
+        } catch (\Throwable $e) {
+            // The attempt never reached the winner. FAILED (not deleted) keeps the reference on record in case Paystack did
+            // create it; a webhook for it is still matched and recorded by SettlementPaymentRecorder.
+            SettlementPayment::query()
+                ->whereKey($payment->getKey())
+                ->where('status', SettlementPayment::INITIATED)
+                ->whereNull('authorization_url')
+                ->update(['status' => SettlementPayment::FAILED]);
 
-            $payment->forceFill(['authorization_url' => $result->authorizationUrl])->save();
+            throw $e;
+        }
 
-            return $payment;
+        // 3. Under the lock again: attach the checkout only if nothing changed meanwhile (paid by a webhook, cancelled).
+        return DB::transaction(function () use ($payment, $result, $id, $user) {
+            $this->lockPayable($id, $user);
+            $fresh = SettlementPayment::query()->lockForUpdate()->findOrFail($payment->getKey());
+
+            if ($fresh->status !== SettlementPayment::INITIATED) {
+                throw new SettlementActionRejected('This payment changed while it was being prepared. Please reload the page.');
+            }
+
+            $fresh->forceFill(['authorization_url' => $result->authorizationUrl])->save();
+
+            return $fresh;
         });
+    }
+
+    /** Seconds an attempt without a checkout link counts as "being prepared" by another request. */
+    private const PREPARING_SECONDS = 30;
+
+    /**
+     * Locks the settlement and checks it can be paid by this person right now.
+     *
+     * @throws SettlementActionRejected
+     */
+    private function lockPayable(string|int $id, User $user): AuctionSettlement
+    {
+        $locked = AuctionSettlement::query()->lockForUpdate()->find($id);
+
+        if ($locked === null || ! $locked->isWinner($user)) {
+            throw new SettlementActionRejected('Only the winner can pay for this sale.');
+        }
+
+        if ($locked->isPaid()) {
+            throw new SettlementActionRejected('This sale is already paid. Nothing more is due.');
+        }
+
+        if (! $locked->isPayable()) {
+            throw new SettlementActionRejected('This sale was cancelled by the seller. Nothing is due.');
+        }
+
+        return $locked;
     }
 
     /**

@@ -1,30 +1,22 @@
 # Deploying Dot.Auction
 
-Production target: `https://auction.infodot.co.za`, on the shared cPanel account that also runs the other Dot apps. This document describes the deploy pipeline in `.github/workflows/`. **Nothing here has been run against a host**: the workflows were written from the InfoDot and Dot.Agents pipelines, checked with actionlint and `bash -n`, and their host scripts were exercised only against a fake local host. The first real run is the first real test.
+Production target: `https://auction.infodot.co.za`, on the shared cPanel account that also runs the other Dot apps. This document describes the deploy pipeline in `.github/workflows/`.
 
-The pipeline is **inert** until you do the setup below: it only starts when someone dispatches it by hand, and it stops at its first SSH step until the secrets and the host exist. GitHub offers a `workflow_dispatch` workflow in the Actions tab only once the file is on the default branch (`main`); the trunk this pipeline is stacked on, `main`, is not merged there.
+## Current state (corrected in EA-2, 2026-12-01)
+
+- **The pipeline is live.** Every release since 2026-11 went through `deploy.yml` (for example run 46029588506 on 2026-11-27). The "inert", "never run against a host" and "unmerged trunk" text that stood here was written before the first deploy and is gone; the stacked PRs it listed were all merged long ago.
+- **Production runs on SQLite** (the deploy log prints `Database: sqlite`), not PostgreSQL. The app ships the settings SQLite needs for concurrent bidding: WAL, a 5 s busy timeout and IMMEDIATE transactions (`config/database.php`). Do not override `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT` or `DB_TRANSACTION_MODE` in the host `.env`. Every deploy runs `php artisan auction:db-check` after the site is back up and goes red if they are wrong.
+- **The host deploys the tested commit.** The CI gate and the frontend build run on `github.sha`; the host resets to that same SHA, never to whatever `origin/main` is when the SSH step runs.
+- **Restore point before migrations.** With the site in maintenance mode and before `migrate`, the deploy writes a consistent, integrity-checked copy with `php artisan auction:db-snapshot ~/dot-auction-db-backups --keep=5` (VACUUM INTO, mode 0600). If it cannot, no migration runs and the site comes back up. To restore: `php artisan down`, copy the snapshot over the database file named by `DB_DATABASE` (remove its `-wal` and `-shm` files first), `php artisan up`. The nightly off-host copy is InfoDot's `backups.yml`; that is separate.
+- **Scheduled jobs.** The deploy prints `php artisan dot:cron-status`. Under the owner's essential-only order the settlement jobs (`auction:settle-ended`, `auction:repair-unsettled`, `auction:mark-overdue-payments`) must say RUNS, or timed auctions never close (EA-1).
 
 | Workflow | Runs | What it does |
 |---|---|---|
-| `ci.yml` | every PR, pushes to the trunk; called by `deploy.yml` | PHPUnit on PHP 8.4, in-memory SQLite. The release gate. No Pint, no asset build. |
-| `drift.yml` | manual, **read-only** | Compares every tracked file of `main` with the host's copy (sha256) and prints counts and paths. Run it before the takeover. |
-| `deploy.yml` | manual: `confirm=adopt` once, then `confirm=deploy` | See "What a deploy does". |
+| `ci.yml` | every PR, pushes to `main`; called by `deploy.yml` | PHPUnit on SQLite and on PostgreSQL 16. The release gate. |
+| `drift.yml` | manual, **read-only** | Compares every tracked file of `main` with the host's copy (sha256) and prints counts and paths. |
+| `deploy.yml` | manual: `confirm=deploy` (`adopt` was the one-time takeover) | See "What a deploy does". |
 
-Both manual workflows refuse to run from any branch except `main` (the runner builds the frontend and runs the gate from the branch you start it on; the host checks out that same branch). When the trunk lands on `main`, change `DEPLOY_BRANCH` at the top of both files to `main`.
-
-## Read this first: what the trunk contains
-
-The branch the host runs, `main`, is the unmerged real-time trunk. These open PRs are stacked on it (merge order, bottom first). Deploy the stack, not the trunk alone.
-
-| PR | Branch | What it adds | Migrations / data |
-|---|---|---|---|
-| #3 | `fix/auction-bid-atomicity` | atomic bidding (row lock), idempotent settlement, reserve-decision guards | **rewrites data**: first demotes legacy duplicate winning bids (keeps the highest amount, latest id; rows are not deleted), then builds a partial unique index `bids(auction_id) WHERE is_winning`, plus two more indexes |
-| #4 | `feat/sso-redeem` | signed InfoDot SSO redeem | `teams.infodot_team_uuid` |
-| #6 | `feat/seller-listings` | seller listings, anti-snipe, buy-now, ending-soon notices, settlement hand-off | `auctions.snipe_extensions`, `watchlists.ending_soon_notified_at`, new `auction_settlements` |
-| #7 | `feat/seller-listing-images` | auction photos on a private disk | none; files go to `storage/app/private/auction-images` |
-| #8 | `feat/notify-events` | outbid / won / sold / ending-soon email events | none |
-
-On the trunk alone bidding is **not atomic** (PR #3: two simultaneous bids can both win; the audit rated it critical), settlement is not idempotent, and SSO redeem only works against a database shared with InfoDot. **Do not deploy the trunk without #3 and #4.**
+Both manual workflows refuse to run from any branch except `main`.
 
 Migrations are not run by `adopt` (unless you ask), but **a normal `deploy` always runs them**. The rollback copy contains a SQLite file; it does **not** contain a PostgreSQL or MySQL database.
 
@@ -75,7 +67,7 @@ Do these once, in this order. A box ticked here means the item exists on the hos
 
 **Database**
 
-- [ ] A database and user for this app, credentials in the host `.env`. Prefer **PostgreSQL**. Auction was run on SQLite and on PostgreSQL 16 (PR #3 ran eight concurrent bidders against it). On MySQL the partial unique index does not exist, so the row lock in `BidPlacer` is the only guard against two winners (PR #3 says so); no PR reports a MySQL run.
+- [ ] A database for this app, credentials in the host `.env`. Production uses **SQLite** with the shipped settings (above); PostgreSQL also works. Auction was run on SQLite and on PostgreSQL 16 (PR #3 ran eight concurrent bidders against it). On MySQL the partial unique index does not exist, so the row lock in `BidPlacer` is the only guard against two winners (PR #3 says so); no PR reports a MySQL run.
 
 **The app folder (first install, by hand)**
 
