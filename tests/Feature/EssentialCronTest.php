@@ -23,6 +23,27 @@ class EssentialCronTest extends TestCase
         }
     }
 
+    /**
+     * The jobs that close auctions and run the payment clock are the ones that tell winners, sellers and buyers what
+     * happened. Pausing them silently froze every timed auction (EA-1, C-01), so they must stay on the essential list.
+     */
+    public function test_jobs_that_send_auction_notices_keep_running_while_essential_only_is_on(): void
+    {
+        config(['dot_cron.essential_only' => true]);
+        $schedule = app(Schedule::class);
+        EssentialCron::apply($schedule);
+
+        $mustRun = ['auction:settle-ended', 'auction:repair-unsettled', 'auction:mark-overdue-payments', 'auction:notify-ending-soon'];
+
+        foreach ($mustRun as $command) {
+            $event = collect($schedule->events())->first(fn ($event) => str_contains((string) $event->command, $command));
+
+            $this->assertNotNull($event, "{$command} is not scheduled.");
+            $this->assertTrue(EssentialCron::isEssential($event), "{$command} sends notices and must be essential.");
+            $this->assertTrue($event->filtersPass($this->app), "{$command} must run while essential-only is on.");
+        }
+    }
+
     public function test_non_email_jobs_are_skipped_while_essential_only_is_on(): void
     {
         config(['dot_cron.essential_only' => true]);

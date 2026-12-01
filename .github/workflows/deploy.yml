@@ -491,6 +491,10 @@ jobs:
           $PHP artisan up
           trap - ERR
           echo "== Deployed: $(git rev-parse --short HEAD)"
+          # Which scheduled jobs the host actually runs (the essential-only switch lives in the host .env). EA-1: the
+          # settlement jobs must say RUNS here, or timed auctions never close.
+          echo "== Scheduled jobs:"
+          $PHP artisan dot:cron-status 2>&1 || true
           DEPLOY
 
       - name: Install the cron lines

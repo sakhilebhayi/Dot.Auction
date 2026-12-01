@@ -15,7 +15,12 @@ return [
     ],
 
     // This platform's scheduled jobs that send email or notifications (matched against the command or name).
+    // Settlement is notification work: closing a lot is what sends "you won", "sold" and "reserve not met", and the
+    // payment clock sends "payment open" and "overdue". With these paused no timed auction ever closed (EA-1, C-01).
     'essential' => [
         'auction:notify-ending-soon',
+        'auction:settle-ended',
+        'auction:repair-unsettled',
+        'auction:mark-overdue-payments',
     ],
 ];
