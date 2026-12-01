@@ -216,7 +216,7 @@ was not verified in this baseline.** A queued Notify job is not proof of deliver
 
 | Check | Result |
 |---|---|
-| `php artisan test` (SQLite) | see the PR description for the final count. CI on this PR runs both the SQLite and the PostgreSQL jobs. |
+| `php artisan test` (SQLite, local) | **1,396 tests: 1,376 passed, 20 skipped, 0 failed** (10,131 assertions). CI on PR #44 passed both the SQLite job (1,396 tests, 21 skipped) and the PostgreSQL job. |
 | `php artisan test --parallel` | cannot run: `brianium/paratest` is not installed (M-09) |
 | `vendor/bin/pint --test` | passed |
 | `vendor/bin/phpstan analyse` (level 5, `app/`) | **54 errors** |
