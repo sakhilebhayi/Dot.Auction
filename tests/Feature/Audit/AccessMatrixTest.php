@@ -39,7 +39,7 @@ class AccessMatrixTest extends TestCase
 
     private function fill(string $uri): string
     {
-        return preg_replace(['/\{auction\}/', '/\{image\}/', '/\{settlement\}/'], ['1', '1', '00000000-0000-0000-0000-000000000000'], $uri);
+        return preg_replace(['/\{auction\}/', '/\{image\}/', '/\{settlement\}/', '/\{payment\}/'], ['1', '1', '00000000-0000-0000-0000-000000000000', '1'], $uri);
     }
 
     public function test_the_expected_set_of_application_routes_exists(): void
@@ -55,6 +55,8 @@ class AccessMatrixTest extends TestCase
             'seller.auctions.images.store', 'seller.auctions.images.destroy',
             'settlements.index', 'settlements.show', 'settlements.pay', 'settlements.payment.callback', 'settlements.cancel',
             'operator.settlement-payments.index',
+            // EA-4: operator only (the `operator` middleware); a non-operator's 403 is in BidAndPaymentIntegrityTest.
+            'operator.settlement-payments.resolve',
         ], $names);
     }
 
