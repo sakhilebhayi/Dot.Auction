@@ -132,8 +132,10 @@ class BidAndPaymentIntegrityTest extends TestCase
         $this->assertSame(AuctionSettlement::REFUNDED, $settlement->fresh()->status);
         $this->assertFalse($settlement->fresh()->isPayable());
         $this->assertSame(1, SettlementEvent::where('settlement_id', $settlement->id)->where('type', 'refunded')->count());
-        $this->assertSame(1, $winner->notifications()->where('data->type', 'settlement_refunded')->count());
-        $this->assertSame(1, $seller->notifications()->where('data->type', 'settlement_refunded')->count());
+        // Filtered in PHP: `data` is a text column (a JSON path query fails on PostgreSQL).
+        $refundNotices = fn (User $user) => $user->notifications()->get()->filter(fn ($n) => ($n->data['type'] ?? null) === 'settlement_refunded')->count();
+        $this->assertSame(1, $refundNotices($winner));
+        $this->assertSame(1, $refundNotices($seller));
 
         $this->actingAs($seller)->get(route('settlements.show', $settlement))->assertOk()->assertSee('Do not hand the item over');
     }
