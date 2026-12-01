@@ -182,12 +182,15 @@ class PayNowTest extends TestCase
         $response->assertRedirect(route('settlements.show', $settlement));
         $response->assertSessionHasErrors('payment');
         $this->assertStringNotContainsString($this->testKey, json_encode(session('errors')->getBag('default')->all()));
-        $this->assertSame(0, SettlementPayment::count(), 'a failed start leaves no attempt behind');
+        // EA-2: Paystack is called outside the lock, so the attempt is recorded first and marked failed on an outage (kept
+        // on record in case Paystack did create it). Nothing usable is left open, and the sale is unchanged.
+        $this->assertSame(0, SettlementPayment::where('status', SettlementPayment::INITIATED)->count(), 'a failed start leaves no open attempt');
+        $this->assertSame(1, SettlementPayment::where('status', SettlementPayment::FAILED)->count());
         $this->assertSame(AuctionSettlement::AWAITING_PAYMENT, $settlement->fresh()->status);
 
         $this->fakeHttp(['api.paystack.co/transaction/initialize' => $this->initializeResponse('https://checkout.paystack.com/retry')]);
         $this->actingAs($winner)->post(route('settlements.pay', $settlement))->assertRedirect('https://checkout.paystack.com/retry');
-        $this->assertSame(1, SettlementPayment::count());
+        $this->assertSame(1, SettlementPayment::where('status', SettlementPayment::INITIATED)->count());
     }
 
     public function test_a_rejection_from_paystack_is_shown_safely_and_changes_nothing(): void
@@ -200,7 +203,22 @@ class PayNowTest extends TestCase
 
         $response->assertSessionHasErrors('payment');
         $this->assertStringNotContainsString('LEAKED', json_encode(session('errors')->getBag('default')->all()));
-        $this->assertSame(0, SettlementPayment::count());
+        $this->assertSame(0, SettlementPayment::where('status', SettlementPayment::INITIATED)->count());
+    }
+
+    /** EA-2: a second click while the first request is still talking to Paystack must not open a second checkout. */
+    public function test_a_second_start_while_one_is_being_prepared_is_refused(): void
+    {
+        $this->enablePaystack();
+        $http = $this->fakeHttp();
+        [$settlement, $winner] = $this->settlement();
+        $this->attempt($settlement, ['authorization_url' => null, 'expires_at' => now()->addMinutes(30)]);
+
+        $this->actingAs($winner)->from(route('settlements.show', $settlement))->post(route('settlements.pay', $settlement))
+            ->assertSessionHasErrors('payment');
+
+        $http->assertNothingSent();
+        $this->assertSame(1, SettlementPayment::count());
     }
 
     public function test_only_the_winner_may_pay(): void

@@ -23,7 +23,7 @@ trunk's polish round 2 (`84425e5`) only b2 and b3 were re-run (see "After the po
 | b9 | Permissions, expired session, offline, 500, 429, error pages, guests | PASS | 97 | 20 | `b9/*` |
 
 Total 1,118 checks. b3's single failure on the first full run was a SQLite "database is locked" 500 on one Livewire call during a pass in
-which the laptop stalled for about 15 minutes (the same run shows 966 s for specs that take 50 s); production does not use SQLite. All
+which the laptop stalled for about 15 minutes (the same run shows 966 s for specs that take 50 s); production does not use SQLite. *(Correction, EA-2 2026-12-01: it does. With the R-42 settings 11 of 12 simultaneous bids failed with "database is locked"; EA-2 ships WAL, a busy timeout and IMMEDIATE transactions, proven by `ParallelBiddingSqliteTest`.)* All
 other b3 checks passed, and b3 was re-run after the merge (below).
 
 Headline measurements: outbid detected in the other browser by the poll in 3.1 to 3.3 s (poll is 4 s); the bell's 30 s poll updated the badge after 28 s;

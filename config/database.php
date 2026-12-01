@@ -38,12 +38,15 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => env('DB_BUSY_TIMEOUT'),
-            'journal_mode' => null,
-            'synchronous' => null,
-            // The browser suite runs six PHP workers on one SQLite file and sets IMMEDIATE (and a busy timeout) so that two requests
-            // incrementing the same rate-limit counter wait for each other instead of one failing with "database is locked".
-            'transaction_mode' => env('DB_TRANSACTION_MODE', 'DEFERRED'),
+            // Production runs on SQLite (EA-2). SQLite has no row locks: lockForUpdate() does nothing, and with DEFERRED
+            // transactions and no busy timeout 11 of 12 simultaneous bids failed with "database is locked" (measured, EA-0).
+            // IMMEDIATE takes the write lock when a transaction starts, so writers queue instead of failing on the read-to-write
+            // upgrade; the busy timeout is how long one waits; WAL lets pages be read while a bid is being written.
+            // `php artisan auction:db-check` reports the live values, and the deploy runs it.
+            'busy_timeout' => env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'wal'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'normal'),
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

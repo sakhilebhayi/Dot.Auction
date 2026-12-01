@@ -4,11 +4,10 @@ name: Deploy to Production
 # from the Actions tab (Use workflow from: main), or
 #   gh workflow run deploy.yml --ref main -f confirm=deploy
 #
-# THIS WORKFLOW IS INERT until the owner sets up hosting. Until the cPanel
-# subdomain, the app folder with its .env, and the repository secrets below
-# exist, a run stops at its first SSH step. GitHub also only offers a
-# workflow_dispatch workflow in the Actions tab once the file is on the
-# repository's default branch (main); this trunk is not merged there yet.
+# LIVE since 2026-11 (EA-2 corrected this header, which still called the
+# workflow inert): every release of auction.infodot.co.za goes through it.
+# Production runs on SQLite. The host deploys the exact commit the CI gate
+# tested (github.sha), never whatever origin/main is when the SSH step runs.
 #
 # Two modes, chosen by the `confirm` input:
 #   adopt   ONE TIME, for a live folder that is not yet on this pipeline:
@@ -245,6 +244,7 @@ jobs:
               MIGRATE="${{ needs.confirm.outputs.migrate }}" \
               REPO_URL="$REPO_URL" \
               BRANCH="$DEPLOY_BRANCH" \
+              SHA="${{ github.sha }}" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
           cd "$DEPLOY_PATH"
@@ -331,11 +331,12 @@ jobs:
             git init -q
             git remote add origin "$REPO_URL"
             git fetch -q origin "$REFSPEC"
-            git reset -q "origin/$BRANCH"
+            git cat-file -e "$SHA^{commit}" || { echo "::error::the tested commit $SHA is not on origin/$BRANCH."; exit 1; }
+            git reset -q "$SHA"
             echo "== Tracked files that differ on the host (replaced by origin/$BRANCH; copies are in the rollback tar):"
             git status --short | grep -v '^??' || echo "   (none)"
             git checkout -q -- .
-            git checkout -q -B "$BRANCH" "origin/$BRANCH"
+            git checkout -q -B "$BRANCH" "$SHA"
           else
             echo "== Current release: $(git rev-parse --short HEAD)"
             if [ "$MODE" = "adopt" ]; then
@@ -352,9 +353,12 @@ jobs:
               git status --short | grep -v '^??' | head -40 || echo "   (none)"
             fi
             git fetch -q origin "$REFSPEC"
+            # EA-2: the commit the CI gate tested and the runner built the frontend from, not whatever origin/main is now.
+            git cat-file -e "$SHA^{commit}" || { echo "::error::the tested commit $SHA is not on origin/$BRANCH."; exit 1; }
+            git merge-base --is-ancestor "$SHA" "origin/$BRANCH" || { echo "::error::$SHA is not on origin/$BRANCH."; exit 1; }
             $PHP artisan down --retry=30 || true
-            git reset --hard "origin/$BRANCH"
-            git checkout -q -B "$BRANCH" "origin/$BRANCH"
+            git reset --hard "$SHA"
+            git checkout -q -B "$BRANCH" "$SHA"
           fi
           echo "== Code: $(git rev-parse --short HEAD) ($BRANCH)"
 
@@ -468,6 +472,15 @@ jobs:
           # ---- database
           echo "== Pending migrations:"
           $PHP artisan migrate:status --pending 2>&1 | tail -25 || true
+          # EA-2: a consistent, integrity-checked copy of the SQLite database, taken with the site down and before any
+          # migration. The rollback tar above copied the live file while it could still be written to.
+          if [ "$MIGRATE" = "yes" ]; then
+            if ! $PHP artisan auction:db-snapshot "$HOME/dot-auction-db-backups" --keep=5; then
+              $PHP artisan up || true
+              echo "::error::No consistent database copy could be taken, so no migration ran. The site is back UP on the new code; run this workflow again."
+              exit 1
+            fi
+          fi
           if [ "$MIGRATE" = "yes" ]; then
             $PHP artisan migrate --force
           else
@@ -495,6 +508,10 @@ jobs:
           # settlement jobs must say RUNS here, or timed auctions never close.
           echo "== Scheduled jobs:"
           $PHP artisan dot:cron-status 2>&1 || true
+          # EA-2: SQLite must queue concurrent writers (WAL, busy timeout, IMMEDIATE). A FAIL turns this run red; the site
+          # stays up, on the new code.
+          echo "== Database settings:"
+          $PHP artisan auction:db-check
           DEPLOY
 
       - name: Install the cron lines
