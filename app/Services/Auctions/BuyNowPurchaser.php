@@ -7,6 +7,7 @@ use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\User;
 use App\Notifications\OutbidNotification;
+use App\Support\BidIntegrity;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,6 +52,10 @@ class BuyNowPurchaser
                 throw new BidRejected('You cannot buy your own auction.');
             }
 
+            if (BidIntegrity::sharesTeam((int) $buyer->getKey(), (int) $locked->seller_id)) {
+                throw new BidRejected('You cannot buy a lot listed by someone in your own team or company.');
+            }
+
             $buyNowCents = Auction::toCents($locked->buy_now_price);
 
             if ($locked->reserve_price !== null && Auction::toCents($locked->reserve_price) > $buyNowCents) {
@@ -77,6 +82,7 @@ class BuyNowPurchaser
                 'bidder_id' => $buyer->getKey(),
                 'amount' => Auction::fromCents($buyNowCents),
                 'is_winning' => true,
+                ...BidIntegrity::provenance(),
             ]);
 
             $locked->forceFill([

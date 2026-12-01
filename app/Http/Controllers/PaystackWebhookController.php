@@ -38,7 +38,20 @@ class PaystackWebhookController extends Controller
             return response()->json(['message' => 'Invalid payload.'], 400);
         }
 
-        if (($payload['event'] ?? null) !== 'charge.success' || ! is_array($payload['data'] ?? null)) {
+        $event = $payload['event'] ?? null;
+
+        if (! is_string($event) || ! is_array($payload['data'] ?? null)) {
+            return response()->json(['message' => 'Ignored.']);
+        }
+
+        // EA-4 (M-02): money going back (refund, chargeback) is recorded instead of dropped.
+        if ($event === 'refund.processed' || str_starts_with($event, 'charge.dispute.')) {
+            $recorder->applyReversal($event, $payload['data']);
+
+            return response()->json(['message' => 'OK.']);
+        }
+
+        if ($event !== 'charge.success') {
             return response()->json(['message' => 'Ignored.']);
         }
 

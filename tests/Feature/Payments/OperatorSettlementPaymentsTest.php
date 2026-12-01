@@ -45,10 +45,12 @@ class OperatorSettlementPaymentsTest extends TestCase
             // The test-mode badge now belongs to the shell's top bar (it said TEST MODE on this page before).
             ->assertSee('Test mode');
 
-        // The page itself is read-only: no form inside <main> (the shell's search box, log out and menu forms sit outside it).
+        // EA-4: the only form inside <main> is "Mark resolved", one per payment that needs a person (2 here), and each
+        // posts to the resolve route. Nothing else on the page writes.
         $html = $page->getContent();
         $main = substr($html, (int) strpos($html, '<main'), (int) strpos($html, '</main>') - (int) strpos($html, '<main'));
-        $this->assertStringNotContainsString('<form', $main);
+        $this->assertSame(2, substr_count($main, '<form'));
+        $this->assertSame(2, substr_count($main, '/resolve"'));
     }
 
     public function test_with_nothing_wrong_the_page_says_so(): void
@@ -67,14 +69,16 @@ class OperatorSettlementPaymentsTest extends TestCase
             ->assertOk()->assertSee('AUC-TROUBLE-ONE')->assertDontSee('AUC-FINE-ONE');
     }
 
-    public function test_only_operators_may_see_it_and_it_is_read_only(): void
+    public function test_only_operators_may_see_it_and_resolve_is_its_only_write(): void
     {
         $this->get(route('operator.settlement-payments.index'))->assertRedirect('/login');
         $this->actingAs(User::factory()->withPersonalTeam()->create())->get(route('operator.settlement-payments.index'))->assertForbidden();
 
         $writes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($r) => str_starts_with((string) $r->getName(), 'operator.') && array_diff($r->methods(), ['GET', 'HEAD']));
-        $this->assertCount(0, $writes);
+        // EA-4: "Mark resolved" (operator middleware, covered by BidAndPaymentIntegrityTest) is the one write.
+        $this->assertSame(['operator.settlement-payments.resolve'], $writes->map(fn ($r) => $r->getName())->values()->all());
+        $this->assertContains('operator', $writes->first()->gatherMiddleware());
     }
 
     public function test_the_page_never_prints_checkout_links_or_secrets(): void

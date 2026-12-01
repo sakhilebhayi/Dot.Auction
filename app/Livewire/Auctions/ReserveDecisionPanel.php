@@ -56,16 +56,17 @@ class ReserveDecisionPanel extends Component
     private function decide(string $outcome, ?callable $afterDecision = null): void
     {
         DB::transaction(function () use ($outcome, $afterDecision) {
+            // EA-4 (L-03): auction first, then the proposal -- the order every other path (bids, settlement) locks in.
+            $auction = Auction::query()->lockForUpdate()->find($this->proposal->auction_id);
             $proposal = ReserveNotMetProposal::query()->lockForUpdate()->find($this->proposal->id);
 
-            if ($proposal === null || $proposal->status !== 'pending') {
+            if ($auction === null || $proposal === null || $proposal->status !== 'pending') {
                 return;
             }
 
-            $auction = Auction::query()->lockForUpdate()->findOrFail($proposal->auction_id);
-
             $auction->forceFill(['status' => 'ended'])->save();
-            $proposal->forceFill(['status' => $outcome, 'decided_at' => now()])->save();
+            // EA-4 (L-02): who decided, not only when.
+            $proposal->forceFill(['status' => $outcome, 'decided_at' => now(), 'decided_by' => auth()->id()])->save();
 
             if ($afterDecision !== null) {
                 $afterDecision($auction, $proposal);

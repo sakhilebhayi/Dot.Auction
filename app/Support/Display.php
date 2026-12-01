@@ -200,6 +200,8 @@ final class Display
             'failed' => ['word' => 'Attempt failed', 'long' => null, 'icon' => 'x-circle', 'tone' => 'urgent'],
             'unmatched' => ['word' => 'Needs a person', 'long' => null, 'icon' => 'alert', 'tone' => 'urgent'],
             'expired' => ['word' => 'Attempt expired', 'long' => null, 'icon' => 'ban', 'tone' => 'muted'],
+            'refunded' => ['word' => 'Refunded', 'long' => 'The money went back to the buyer', 'icon' => 'ban', 'tone' => 'muted'],
+            'resolved' => ['word' => 'Resolved', 'long' => 'Dealt with by an operator', 'icon' => 'check-circle', 'tone' => 'muted'],
         ];
     }
 

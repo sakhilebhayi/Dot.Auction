@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\AuctionSettled;
 use App\Models\Auction;
 use App\Models\AuctionSettlement;
+use App\Models\SettlementEvent;
 use App\Notifications\AuctionSoldNotification;
 use App\Services\Paystack\PaystackConfig;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -78,6 +79,14 @@ class RecordSettlementForPayment implements ShouldQueue
         if (! $settlement->wasRecentlyCreated) {
             return;
         }
+
+        // EA-4 (L-02): the audit trail of a sale starts when the sale is recorded, not at its first payment.
+        SettlementEvent::create([
+            'settlement_id' => $settlement->id,
+            'user_id' => null,
+            'type' => 'created',
+            'note' => 'Sale recorded at '.$settlement->amount().' (winning bid #'.$event->winningBid->id.').',
+        ]);
 
         $auction->seller?->notify(new AuctionSoldNotification($auction, $settlement));
     }

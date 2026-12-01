@@ -29,6 +29,9 @@ class AuctionSettlement extends Model
 
     public const CANCELLED = 'cancelled';
 
+    /** EA-4: Paystack returned the winner's money (a full refund or a chargeback). Closed; nothing is due. */
+    public const REFUNDED = 'refunded';
+
     /**
      * Nothing is mass assignable: settlements are written only by the settlement listener, the payment recorder and the
      * lifecycle service (forceFill/forceCreate under a row lock).
