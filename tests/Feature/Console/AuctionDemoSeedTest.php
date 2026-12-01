@@ -91,7 +91,9 @@ class AuctionDemoSeedTest extends TestCase
         $this->assertSame(AuctionSettlement::count(), AuctionSettlement::where('status', AuctionSettlement::AWAITING_PAYMENT)->whereNull('payment_due_at')->count());
         $this->assertGreaterThan(0, AuctionSettlement::count());
         $this->assertSame(0, DB::table('settlement_payments')->count(), 'no payment attempts or events exist while payment is off');
-        $this->assertSame(0, DB::table('settlement_events')->count());
+        // EA-4: each recorded sale opens its audit trail with one 'created' event; nothing else happened to any of them.
+        $this->assertSame(AuctionSettlement::count(), DB::table('settlement_events')->where('type', 'created')->count());
+        $this->assertSame(0, DB::table('settlement_events')->where('type', '!=', 'created')->count());
 
         $types = DB::table('notifications')->pluck('data')->map(fn ($d) => json_decode($d, true)['type'] ?? '')->unique()->all();
         foreach (['settlement_overdue', 'settlement_overdue_seller', 'settlement_cancelled', 'settlement_paid', 'settlement_paid_seller'] as $type) {

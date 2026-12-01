@@ -15,6 +15,9 @@ class Bid extends Model
      */
     protected $fillable = [];
 
+    /** EA-4: where a bid came from is for operators investigating a lot, never for a page, a broadcast or an export. */
+    protected $hidden = ['ip_hash', 'user_agent_hash'];
+
     protected $casts = [
         'is_winning' => 'boolean',
         'is_auto_bid' => 'boolean',

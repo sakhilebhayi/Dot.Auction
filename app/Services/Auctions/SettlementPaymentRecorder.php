@@ -6,6 +6,7 @@ use App\Models\AuctionSettlement;
 use App\Models\SettlementEvent;
 use App\Models\SettlementPayment;
 use App\Notifications\SettlementPaidNotification;
+use App\Notifications\SettlementRefundedNotification;
 use App\Services\Paystack\VerifiedTransaction;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -127,6 +128,92 @@ class SettlementPaymentRecorder
         });
     }
 
+    public const REFUNDED = 'refunded';
+
+    public const NOTED = 'noted';
+
+    public const IGNORED = 'ignored';
+
+    /**
+     * EA-4 (M-02): money going back. Only `charge.success` was handled, so a refund made in the Paystack dashboard, or a
+     * chargeback, left the sale "paid" and the seller could hand the item over for money that had been clawed back.
+     *
+     *  - `refund.processed` for the FULL amount of a paid payment: the payment becomes refunded; if it was the payment
+     *    that paid the sale, the sale becomes refunded (closed, nothing due) and both parties are told. Held money that is
+     *    refunded is simply closed. A partial refund is recorded for an operator and changes no state.
+     *  - `charge.dispute.*`: recorded on the payment (reason "disputed") and in the sale's audit trail, and listed for an
+     *    operator; a dispute is not a refund until Paystack reports the money returned.
+     *
+     * Idempotent: a repeated event for a payment that is already refunded changes nothing.
+     *
+     * @param  array<string, mixed>  $data  the webhook's `data` object
+     */
+    public function applyReversal(string $event, array $data): string
+    {
+        $reference = (string) ($data['transaction_reference'] ?? ($data['transaction']['reference'] ?? ($data['reference'] ?? '')));
+
+        if ($reference === '') {
+            return self::IGNORED;
+        }
+
+        $found = SettlementPayment::query()->where('reference', $reference)->first();
+
+        if ($found === null) {
+            return self::IGNORED;
+        }
+
+        return DB::transaction(function () use ($found, $event, $data) {
+            $settlement = $found->settlement_id === null ? null : AuctionSettlement::query()->lockForUpdate()->find($found->settlement_id);
+            $payment = SettlementPayment::query()->lockForUpdate()->find($found->id);
+
+            if ($payment === null || $payment->status === SettlementPayment::REFUNDED) {
+                return self::IGNORED;
+            }
+
+            if (str_starts_with($event, 'charge.dispute.')) {
+                $status = (string) ($data['status'] ?? 'opened');
+                $payment->forceFill(['reason' => 'disputed', 'summary' => trim(($payment->summary ?? '').' Chargeback '.$status.' ('.$event.').')])->save();
+                $this->event($settlement, 'dispute', 'Paystack reported a chargeback on '.$payment->reference.': '.$status.'.');
+
+                return self::NOTED;
+            }
+
+            $refundedCents = is_numeric($data['amount'] ?? null) ? (int) $data['amount'] : null;
+            $full = $refundedCents !== null && $payment->amount_cents !== null && $refundedCents >= (int) $payment->amount_cents;
+
+            if (! $full) {
+                $payment->forceFill(['reason' => 'partially_refunded', 'summary' => trim(($payment->summary ?? '').' Partial refund of '.($refundedCents ?? '?').' cents.')])->save();
+                $this->event($settlement, 'partial_refund', 'Paystack refunded part of '.$payment->reference.' ('.($refundedCents ?? '?').' cents).');
+
+                return self::NOTED;
+            }
+
+            $wasPayingTheSale = $payment->status === SettlementPayment::PAID && $settlement?->status === AuctionSettlement::PAID;
+
+            $payment->forceFill(['status' => SettlementPayment::REFUNDED, 'summary' => trim(($payment->summary ?? '').' Refunded in full.')])->save();
+            $this->event($settlement, 'refunded', 'Paystack refunded '.$payment->reference.' in full.');
+
+            if ($wasPayingTheSale) {
+                $settlement->forceFill(['status' => AuctionSettlement::REFUNDED])->save();
+
+                DB::afterCommit(function () use ($settlement) {
+                    $settlement->loadMissing(['auction', 'winner', 'seller']);
+                    $settlement->winner?->notify(new SettlementRefundedNotification($settlement, 'winner'));
+                    $settlement->seller?->notify(new SettlementRefundedNotification($settlement, 'seller'));
+                });
+            }
+
+            return self::REFUNDED;
+        });
+    }
+
+    private function event(?AuctionSettlement $settlement, string $type, string $note): void
+    {
+        if ($settlement !== null) {
+            SettlementEvent::create(['settlement_id' => $settlement->id, 'user_id' => null, 'type' => $type, 'note' => $note]);
+        }
+    }
+
     private function mismatch(VerifiedTransaction $tx, AuctionSettlement $settlement, SettlementPayment $payment, ?array $metadata): ?string
     {
         if (! $tx->isSuccessful()) {
@@ -168,7 +255,10 @@ class SettlementPaymentRecorder
 
     private function recordNonSuccess(SettlementPayment $payment, VerifiedTransaction $tx): string
     {
-        if (in_array($tx->status, ['failed', 'abandoned', 'reversed'], true)) {
+        // EA-4 (L-01): "abandoned" only means the checkout was not finished yet; Paystack lets the winner finish it later.
+        // Treating it as failed let the next "Pay now" open a SECOND checkout, and paying both left one held for a refund.
+        // The attempt stays open until it expires, so "Pay now" sends the winner back to the same checkout.
+        if (in_array($tx->status, ['failed', 'reversed'], true)) {
             $payment->forceFill(['status' => SettlementPayment::FAILED, 'summary' => 'Paystack reported "'.$tx->status.'".'])->save();
 
             return self::FAILED;

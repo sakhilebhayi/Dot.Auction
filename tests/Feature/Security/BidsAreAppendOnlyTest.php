@@ -102,6 +102,9 @@ class BidsAreAppendOnlyTest extends TestCase
                 continue;
             }
             $code = file_get_contents($file->getPathname());
+            // EA-4: erasing an account clears the keyed hashes of where its bids came from (personal data). That one
+            // statement may update bids, and only those two columns; amounts, bidders and times stay untouched.
+            $code = str_replace('DB::table(\'bids\')->where(\'bidder_id\', $locked->id)->update([\'ip_hash\' => null, \'user_agent_hash\' => null]);', '', $code);
             if (preg_match('/Bid::[a-zA-Z]+\([^;]*->(delete|forceDelete|truncate)\(|bids\(\)->(delete|update)|table\([\'"]bids[\'"]\)[^;]*->(update|delete|truncate)\(/s', $code)) {
                 $offenders[] = str_replace(base_path().'/', '', $file->getPathname());
             }

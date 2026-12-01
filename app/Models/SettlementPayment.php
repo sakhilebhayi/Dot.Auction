@@ -23,6 +23,12 @@ class SettlementPayment extends Model
 
     public const UNMATCHED = 'unmatched';
 
+    /** EA-4: Paystack refunded this payment in full (or a chargeback took it back). */
+    public const REFUNDED = 'refunded';
+
+    /** EA-4: held money that an operator has dealt with outside the app and closed here, with a note. */
+    public const RESOLVED = 'resolved';
+
     /**
      * Nothing is mass assignable: payment rows are written only by SettlementPayer and SettlementPaymentRecorder.
      *

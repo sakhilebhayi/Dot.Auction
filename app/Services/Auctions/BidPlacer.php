@@ -7,6 +7,7 @@ use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\User;
 use App\Notifications\OutbidNotification;
+use App\Support\BidIntegrity;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,10 @@ class BidPlacer
                     throw new BidRejected('You cannot bid on your own auction.');
                 }
 
+                if (BidIntegrity::sharesTeam((int) $bidder->getKey(), (int) $locked->seller_id)) {
+                    throw new BidRejected('You cannot bid on a lot listed by someone in your own team or company.');
+                }
+
                 $duplicate = Bid::query()
                     ->where('auction_id', $locked->id)
                     ->where('bidder_id', $bidder->getKey())
@@ -100,6 +105,7 @@ class BidPlacer
                     'bidder_id' => $bidder->getKey(),
                     'amount' => $this->decimal($amountCents),
                     'is_winning' => true,
+                    ...BidIntegrity::provenance(),
                 ]);
 
                 // Anti-snipe: decided from the LOCKED row, and written in the

@@ -36,6 +36,8 @@ final class SettlementPosition
 
     public const CANCELLED = 'cancelled';
 
+    public const REFUNDED = 'refunded';
+
     private function __construct(public readonly AuctionSettlement $settlement, private readonly bool $paymentOpen) {}
 
     public static function of(AuctionSettlement $settlement, ?PaystackConfig $config = null): self
@@ -59,6 +61,7 @@ final class SettlementPosition
         return match (true) {
             $this->settlement->isPaid() => self::PAID,
             $this->settlement->status === AuctionSettlement::CANCELLED => self::CANCELLED,
+            $this->settlement->status === AuctionSettlement::REFUNDED => self::REFUNDED,
             ! $this->paymentOpen => self::WAITING,
             $this->settlement->status === AuctionSettlement::PAYMENT_OVERDUE => self::OVERDUE,
             default => self::DUE,
@@ -111,7 +114,7 @@ final class SettlementPosition
     {
         return match ($this->state()) {
             self::PAID => 'paid',
-            self::CANCELLED => 'cancelled',
+            self::CANCELLED, self::REFUNDED => 'cancelled',
             self::OVERDUE => 'payment_overdue',
             default => 'awaiting_payment',
         };
@@ -126,6 +129,7 @@ final class SettlementPosition
         return match ($this->state()) {
             self::PAID => 'Paid',
             self::CANCELLED => 'Sale cancelled',
+            self::REFUNDED => 'Refunded',
             self::OVERDUE => $isWinner === false ? 'Buyer is late paying' : 'Payment overdue',
             self::DUE => 'Awaiting payment',
             default => $isWinner === true ? 'Payment opens soon' : 'Waiting for payment to open',
@@ -160,6 +164,7 @@ final class SettlementPosition
         return match ($this->state()) {
             self::PAID => 'You paid',
             self::CANCELLED => 'Sale price',
+            self::REFUNDED => 'Refunded',
             self::WAITING => 'You will owe',
             default => 'You owe',
         };
@@ -171,6 +176,7 @@ final class SettlementPosition
             ? match ($this->state()) {
                 self::PAID => 'Payment received. Thank you.',
                 self::CANCELLED => 'Cancelled by the seller.',
+                self::REFUNDED => 'Your payment was refunded.',
                 self::OVERDUE => 'Payment is overdue.',
                 self::DUE => 'Pay to complete your purchase.',
                 default => 'Payment opens soon.',
@@ -178,6 +184,7 @@ final class SettlementPosition
         : match ($this->state()) {
             self::PAID => 'The buyer has paid.',
             self::CANCELLED => 'You cancelled this sale.',
+            self::REFUNDED => 'The buyer\'s payment was refunded.',
             self::OVERDUE => 'The buyer has not paid on time.',
             self::DUE => 'Waiting for the buyer to pay.',
             default => 'Waiting for payment to open.',
@@ -192,6 +199,7 @@ final class SettlementPosition
             ? match ($this->state()) {
                 self::PAID => 'The seller has been told.'.($testMode ? ' This was a test payment: no real money moved.' : ''),
                 self::CANCELLED => 'The seller cancelled this sale because payment was overdue. Nothing is due and it can no longer be paid.',
+                self::REFUNDED => 'Paystack returned the money to you. This sale is closed and nothing is due.',
                 self::OVERDUE => 'You can still pay until the seller cancels the sale.',
                 self::DUE => null,
                 default => "Payment is not available yet, so nothing is due today. You will owe {$amount} once it opens, and we will tell you.",
@@ -199,6 +207,7 @@ final class SettlementPosition
         : match ($this->state()) {
             self::PAID => null,
             self::CANCELLED => 'The buyer has been told and can no longer pay. The auction has not been relisted.',
+            self::REFUNDED => 'Paystack returned the buyer\'s money (a refund or a chargeback). Do not hand the item over; this sale is closed.',
             self::OVERDUE => 'They can still pay until you cancel the sale. Dot.Auction does not relist or cancel anything for you.',
             self::DUE => 'If they do not pay by the deadline the sale is marked overdue and you decide what to do.',
             default => 'Payment is not available yet, so the sale is recorded as awaiting payment. The buyer is told when it opens.',

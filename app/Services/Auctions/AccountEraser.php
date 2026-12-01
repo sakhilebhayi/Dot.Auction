@@ -141,6 +141,9 @@ class AccountEraser
                     ->delete();
             }
 
+            // EA-4: the keyed hashes of where this person's bids came from go too; the bids themselves stay as evidence.
+            DB::table('bids')->where('bidder_id', $locked->id)->update(['ip_hash' => null, 'user_agent_hash' => null]);
+
             $locked->forceFill([
                 'infodot_user_uuid' => null,
                 'name' => self::FORMER_NAME,

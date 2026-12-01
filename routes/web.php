@@ -131,6 +131,10 @@ Route::middleware([
     Route::get('/operator/settlement-payments', [SettlementPaymentController::class, 'index'])
         ->middleware('operator')
         ->name('operator.settlement-payments.index');
+    // EA-4: close held or disputed money with a note, after dealing with it in Paystack's dashboard.
+    Route::post('/operator/settlement-payments/{payment}/resolve', [SettlementPaymentController::class, 'resolve'])
+        ->middleware(['operator', 'throttle:writes'])
+        ->name('operator.settlement-payments.resolve');
 
     // --- discover ---
     // Home, the buyer pages (my bids, watching, won) and the notification inbox. Everything here reads only the signed-in
