@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Notify\NotifyClient;
+
 /*
 |--------------------------------------------------------------------------
 | Dot.Notify (email-worthy events)
@@ -22,6 +24,12 @@ return [
     // The reserve-not-met e-mail is sent only once Dot.Notify's catalogue has the `auction.reserve_not_met` event, or
     // Notify answers 422 and the application log fills with refusals. The in-app notice is always sent.
     'reserve_not_met_event' => (bool) env('NOTIFY_RESERVE_NOT_MET_EVENT', false),
+
+    // EA-5: the events Dot.Notify's catalogue knows for this platform. Notify refuses any other, so an event missing
+    // from this list is not posted at all (it is still shown in-app). When Notify ships the settlement events
+    // (auction.payment_due, auction.payment_overdue, auction.paid, auction.sale_cancelled, auction.refunded,
+    // auction.reserve_not_met), add them to NOTIFY_EVENTS in the host .env.
+    'events' => array_values(array_filter(array_map('trim', explode(',', (string) env('NOTIFY_EVENTS', implode(',', NotifyClient::CATALOGUE)))))),
 
     'timeout' => 5,
 

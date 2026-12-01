@@ -2,6 +2,7 @@
 
 use App\Console\Commands\MarkOverduePayments;
 use App\Console\Commands\NotifyEndingSoonWatchers;
+use App\Console\Commands\PruneNotifications;
 use App\Console\Commands\PublishMetrics;
 use App\Console\Commands\RepairUnsettledAuctions;
 use App\Console\Commands\SettleEndedAuctions;
@@ -65,5 +66,12 @@ Schedule::command('queue:prune-failed --hours=336')
 
 Schedule::command('auth:clear-resets')
     ->daily()
+    ->withoutOverlapping(30)
+    ->onOneServer();
+
+// EA-5 (M-07): in-app notices are messages, not records: read ones go after 180 days, unread after a year. Housekeeping,
+// so it is paused like the two above while the owner's essential-only order holds.
+Schedule::command(PruneNotifications::class)
+    ->dailyAt('03:10')
     ->withoutOverlapping(30)
     ->onOneServer();

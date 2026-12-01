@@ -28,4 +28,14 @@ class SettlementPaidNotification extends Notification
             ? $this->payload($this->settlement, 'settlement_paid', 'Payment received', "Your payment of {$amount} for {$lot} was received. The seller has been told.".$this->testModeNote())
             : $this->payload($this->settlement, 'settlement_paid_seller', 'Buyer has paid', "The buyer's payment of {$amount} for {$lot} was received by Dot.Auction. Payout is not available yet: settlement to you is manual.".$this->testModeNote());
     }
+
+    /**
+     * EA-5: the email copy through Dot.Notify, or null where only the in-app notice applies.
+     *
+     * @return array{event: string, subject: string, bucket: string, data: array<string, string>}|null
+     */
+    public function toNotifyEvent(object $notifiable): ?array
+    {
+        return $this->settlementEvent('auction.paid', ['role' => $this->role === 'seller' ? 'seller' : 'winner']);
+    }
 }

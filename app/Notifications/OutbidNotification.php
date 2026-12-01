@@ -7,6 +7,7 @@ use App\Models\Bid;
 use App\Notifications\Concerns\SendsNotifyEvent;
 use App\Services\DisplayTime;
 use App\Services\Notify\NotifyClient;
+use App\Support\Realtime;
 use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
@@ -39,7 +40,7 @@ class OutbidNotification extends Notification
     {
         // One unread notice per lot per person: a second outbid on the same lot rewrites the unread one (newest price, back to the top)
         // instead of adding a row, so a bidding war is one line, not eight. The live broadcast and the e-mail still go out each time.
-        $channels = ['broadcast', ...$this->notifyChannel()];
+        $channels = [...(Realtime::enabled() ? ['broadcast'] : []), ...$this->notifyChannel()];
 
         if (! $this->collapseIntoUnread($notifiable)) {
             array_unshift($channels, 'database');

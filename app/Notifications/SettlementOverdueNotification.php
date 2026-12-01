@@ -24,4 +24,15 @@ class SettlementOverdueNotification extends Notification
             ? $this->payload($this->settlement, 'settlement_overdue', 'Payment overdue', "Payment of {$amount} for {$lot} is overdue. You can still pay until the seller cancels the sale.")
             : $this->payload($this->settlement, 'settlement_overdue_seller', 'Payment overdue', "The buyer has not paid {$amount} for {$lot} by the deadline. You can keep waiting or cancel this sale from its payment page. Dot.Auction does not relist or cancel it for you.");
     }
+
+    /**
+     * EA-5: the email copy through Dot.Notify, or null where only the in-app notice applies.
+     *
+     * @return array{event: string, subject: string, bucket: string, data: array<string, string>}|null
+     */
+    public function toNotifyEvent(object $notifiable): ?array
+    {
+        return $this->role === 'seller' ? null
+            : $this->settlementEvent('auction.payment_overdue', ['due_at' => (string) $this->settlement->payment_due_at?->toIso8601String()]);
+    }
 }

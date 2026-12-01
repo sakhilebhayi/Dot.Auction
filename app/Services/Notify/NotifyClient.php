@@ -31,6 +31,9 @@ use Throwable;
  */
 class NotifyClient
 {
+    /** EA-5: the Dot.Auction events in Dot.Notify's catalogue today (config notify.events overrides; see config/notify.php). */
+    public const CATALOGUE = ['auction.outbid', 'auction.won', 'auction.sold', 'auction.ending_soon'];
+
     public const DONE = 'done';
 
     public const RETRY = 'retry';

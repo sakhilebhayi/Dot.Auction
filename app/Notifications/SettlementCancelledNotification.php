@@ -23,4 +23,14 @@ class SettlementCancelledNotification extends Notification
             'The seller cancelled the sale of '.$this->lot($this->settlement).' because payment was overdue. Nothing is due and you cannot pay for it any more.',
         );
     }
+
+    /**
+     * EA-5: the email copy through Dot.Notify, or null where only the in-app notice applies.
+     *
+     * @return array{event: string, subject: string, bucket: string, data: array<string, string>}|null
+     */
+    public function toNotifyEvent(object $notifiable): ?array
+    {
+        return $this->settlementEvent('auction.sale_cancelled');
+    }
 }

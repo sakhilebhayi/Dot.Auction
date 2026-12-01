@@ -89,7 +89,7 @@ class BidPanel extends Component
             return [];
         }
 
-        return ['echo:auction.'.$this->auction->getKey().',.bid.placed' => 'refreshState'];
+        return ['echo-private:auction.'.$this->auction->getKey().',.bid.placed' => 'refreshState'];
     }
 
     private function echoAvailable(): bool
