@@ -60,7 +60,10 @@ jobs:
           SESSION_DRIVER: array
           MAIL_MAILER: array
           BROADCAST_CONNECTION: log
-        run: ./vendor/bin/paratest --colors=never
+        run: |
+          # The app's own suites run in parallel. The SSO client package's tests share state and stay serial.
+          ./vendor/bin/paratest --testsuite Unit,Feature --colors=never
+          ./vendor/bin/phpunit --testsuite DotSsoClient --colors=never
 
   # EA-7: the quality gates. Code style (Pint), static analysis (PHPStan, level 5, no baseline), known vulnerabilities in the
   # PHP and JavaScript dependencies the app ships, and a production build of the front end.
