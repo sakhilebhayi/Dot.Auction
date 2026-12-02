@@ -94,8 +94,8 @@ Markup hooks are pinned by `tests/Feature/ResponsiveShellTest.php`.
 
 | Layer | Technology |
 |---|---|
-| Framework | Laravel 12 |
-| Language | PHP 8.4 |
+| Framework | Laravel 13 |
+| Language | PHP 8.5 |
 | Frontend | Livewire 3 · Alpine.js 3 · Tailwind CSS |
 | Database | PostgreSQL 16 (shared `infodot` database across the ecosystem) |
 | Realtime | Laravel Reverb (bid broadcasting) |

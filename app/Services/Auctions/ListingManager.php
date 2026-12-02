@@ -90,7 +90,7 @@ class ListingManager
             };
 
             $terms = array_merge($this->currentTerms($locked), $data);
-            $this->assertSound($terms, $startsAt);
+            $this->assertSound($terms, $startsAt, $started);
 
             $locked->forceFill([
                 'category_id' => $terms['category_id'],
@@ -219,7 +219,7 @@ class ListingManager
      *
      * @throws ListingRejected
      */
-    private function assertSound(array $terms, CarbonInterface $startsAt): void
+    private function assertSound(array $terms, CarbonInterface $startsAt, bool $started = false): void
     {
         $problems = ListingTerms::problems(
             Auction::toCents($terms['starting_price']),
@@ -228,6 +228,8 @@ class ListingManager
             Auction::toCents($terms['bid_increment']),
             $startsAt,
             $terms['ends_at'],
+            null,
+            $started,
         );
 
         if ($problems !== []) {

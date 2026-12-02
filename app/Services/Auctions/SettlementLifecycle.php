@@ -10,6 +10,7 @@ use App\Notifications\SettlementCancelledNotification;
 use App\Notifications\SettlementOverdueNotification;
 use App\Notifications\SettlementPaymentOpenedNotification;
 use App\Services\Paystack\PaystackConfig;
+use App\Support\SafeNotify;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -64,8 +65,8 @@ class SettlementLifecycle
 
                 DB::afterCommit(function () use ($settlement) {
                     $settlement->loadMissing(['auction', 'winner', 'seller']);
-                    $settlement->winner?->notify(new SettlementOverdueNotification($settlement, 'winner'));
-                    $settlement->seller?->notify(new SettlementOverdueNotification($settlement, 'seller'));
+                    SafeNotify::send($settlement->winner, new SettlementOverdueNotification($settlement, 'winner'));
+                    SafeNotify::send($settlement->seller, new SettlementOverdueNotification($settlement, 'seller'));
                 });
 
                 return 1;
@@ -112,7 +113,7 @@ class SettlementLifecycle
 
                 DB::afterCommit(function () use ($settlement) {
                     $settlement->loadMissing(['auction', 'winner']);
-                    $settlement->winner?->notify(new SettlementPaymentOpenedNotification($settlement));
+                    SafeNotify::send($settlement->winner, new SettlementPaymentOpenedNotification($settlement));
                 });
 
                 return 1;
@@ -172,7 +173,7 @@ class SettlementLifecycle
 
             DB::afterCommit(function () use ($locked) {
                 $locked->loadMissing(['auction', 'winner']);
-                $locked->winner?->notify(new SettlementCancelledNotification($locked));
+                SafeNotify::send($locked->winner, new SettlementCancelledNotification($locked));
             });
 
             return $locked;

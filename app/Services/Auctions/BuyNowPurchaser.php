@@ -8,6 +8,7 @@ use App\Models\Bid;
 use App\Models\User;
 use App\Notifications\OutbidNotification;
 use App\Support\BidIntegrity;
+use App\Support\SafeNotify;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -106,7 +107,7 @@ class BuyNowPurchaser
                 event(new BidPlaced($bid));
 
                 if ($previousBidderId !== null && $previousBidderId !== $bid->bidder_id) {
-                    User::find($previousBidderId)?->notify(new OutbidNotification($bid, buyNow: true));
+                    SafeNotify::send(User::find($previousBidderId), new OutbidNotification($bid, buyNow: true));
                 }
             });
 
