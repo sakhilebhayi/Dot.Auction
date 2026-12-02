@@ -221,6 +221,7 @@ final class LotOutcome
             'unsold' => $this->unsoldBox($current),
             'pending' => $this->pendingBox($current),
             'cancelled' => $this->cancelledBox(),
+            default => $this->liveBox($current),
         };
     }
 

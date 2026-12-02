@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuctionSettlement;
 use App\Models\SettlementPayment;
 use App\Models\User;
+use App\Models\Watchlist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,7 +59,7 @@ class DataExportController extends Controller
                 'leading' => (bool) $bid->is_winning,
                 'placed_at' => $at($bid->created_at),
             ]),
-            'watching' => $user->watchlist()->with('auction:id,title')->get()->map(fn ($w) => [
+            'watching' => $user->watchlist()->with('auction:id,title')->get()->map(fn (Watchlist $w) => [
                 'lot' => $w->auction?->title,
                 'since' => $at($w->created_at),
             ]),

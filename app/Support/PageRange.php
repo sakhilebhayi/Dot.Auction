@@ -2,8 +2,8 @@
 
 namespace App\Support;
 
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * A page number past the end of a list ("?page=99" on a list of 23 rows) holds nothing, which a page would then describe as

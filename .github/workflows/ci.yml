@@ -10,9 +10,11 @@ on:
     branches: [main]
   pull_request:
 
+# One run per event and ref, and only a newer push to the same pull request cancels an older one. The deploy's release gate
+# (workflow_call, run on main) and a push to main are different events, so neither can cancel the other.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
@@ -58,7 +60,53 @@ jobs:
           SESSION_DRIVER: array
           MAIL_MAILER: array
           BROADCAST_CONNECTION: log
-        run: ./vendor/bin/phpunit --colors=never
+        run: |
+          # The app's own suites run in parallel. The SSO client package's tests share state and stay serial.
+          ./vendor/bin/paratest --testsuite Unit,Feature --colors=never
+          ./vendor/bin/phpunit --testsuite DotSsoClient --colors=never
+
+  # EA-7: the quality gates. Code style (Pint), static analysis (PHPStan, level 5, no baseline), known vulnerabilities in the
+  # PHP and JavaScript dependencies the app ships, and a production build of the front end.
+  quality:
+    name: Code style, static analysis, audit and front-end build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          npm ci --no-audit --no-fund
+
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Static analysis (PHPStan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Known vulnerabilities (composer audit)
+        run: composer audit
+
+      - name: Known vulnerabilities (npm audit, high and above)
+        run: npm audit --audit-level=high
+
+      - name: Front-end build
+        run: npm run build
 
   # The same suite on PostgreSQL, the production database. SQLite let three real defects through (a watchlist insert
   # that PostgreSQL rejects, case-sensitive search, numeric overflow) and cannot show row-lock behaviour at all.

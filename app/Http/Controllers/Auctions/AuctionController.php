@@ -8,6 +8,7 @@ use App\Models\AuctionCategory;
 use App\Notifications\OutbidNotification;
 use App\Services\Auctions\LotBrowser;
 use App\Support\PageRange;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -42,7 +43,7 @@ class AuctionController extends Controller
 
         // The lots about to close are promoted to a row of their own above the grid (the clock is the headline), and left out of the
         // grid below so no lot is listed twice. Only on the plain list: a search, a category or another tab asks for something else.
-        $closingSoon = collect();
+        $closingSoon = new Collection;
         if ($search === '' && $category === null && in_array($state, [null, 'live'], true)) {
             $closing = $browser->inState($browser->base(), 'ending', $now);
             $closingSoon = $browser->withCardData($closing, $user)->orderBy('auctions.ends_at')->orderBy('auctions.id')->limit(3)->get();

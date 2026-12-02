@@ -29,6 +29,8 @@ use Livewire\Component;
  *
  * Every rule (window, minimum, seller, duplicate) is enforced by BidPlacer under a row lock against fresh data; this
  * component only relays the outcome in words and never decides whether a bid is legal.
+ *
+ * @property-read LotOutcome $outcome the computed property of the same name
  */
 class BidPanel extends Component
 {

@@ -36,7 +36,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Browser end-to-end suite only (tests/e2e/auction-b): a stand-in for InfoDot's redeem endpoint. Never bound in production.
-        if ($this->app->environment('local', 'testing') && env('AUCTION_E2E_FAKE_INFODOT')) {
+        if ($this->app->environment('local', 'testing') && config('auction.e2e_fake_infodot')) {
             $this->app->bind(IdentityClient::class, E2eFakeIdentityClient::class);
         }
     }

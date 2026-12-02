@@ -11,7 +11,7 @@ class Bid extends Model
      * Nothing is mass assignable: a bid is written only by BidPlacer and BuyNowPurchaser (forceCreate), inside the
      * auction's row lock.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [];
 

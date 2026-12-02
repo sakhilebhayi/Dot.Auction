@@ -36,7 +36,7 @@ class AuctionSettlement extends Model
      * Nothing is mass assignable: settlements are written only by the settlement listener, the payment recorder and the
      * lifecycle service (forceFill/forceCreate under a row lock).
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [];
 
@@ -48,26 +48,41 @@ class AuctionSettlement extends Model
         'cancelled_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<Auction, $this>
+     */
     public function auction(): BelongsTo
     {
         return $this->belongsTo(Auction::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function winner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'winner_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function seller(): BelongsTo
     {
         return $this->belongsTo(User::class, 'seller_id');
     }
 
+    /**
+     * @return HasMany<SettlementPayment, $this>
+     */
     public function payments(): HasMany
     {
         return $this->hasMany(SettlementPayment::class, 'settlement_id');
     }
 
+    /**
+     * @return HasMany<SettlementEvent, $this>
+     */
     public function events(): HasMany
     {
         return $this->hasMany(SettlementEvent::class, 'settlement_id');

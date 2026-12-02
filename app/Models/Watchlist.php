@@ -40,6 +40,9 @@ class Watchlist extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<Auction, $this>
+     */
     public function auction(): BelongsTo
     {
         return $this->belongsTo(Auction::class);
