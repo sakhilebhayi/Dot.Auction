@@ -107,3 +107,47 @@ jobs:
           DB_PASSWORD: postgres
           DB_DATABASE: dot_auction_test
         run: ./vendor/bin/phpunit -c phpunit.pgsql.xml --colors=never
+
+  # EA-6: the rendered pages in a real browser. Every page a buyer, a seller and an operator reach, at 390, 768 and 1440 px in
+  # light and dark: axe (serious or critical fails), no horizontal overflow, no console error or failed request, then a keyboard
+  # walk. The spec boots its own app on its own throw-away SQLite file (tests/e2e/auction/specs/ea6-gate.mjs).
+  browser:
+    name: Accessibility and keyboard (browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install and build
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          npm ci --no-audit --no-fund
+          npm run build
+          (cd tests/e2e/auction && npm ci --no-audit --no-fund)
+
+      - name: Accessibility, overflow, console and keyboard sweep
+        env:
+          E2E_CHROME: /usr/bin/google-chrome
+        run: cd tests/e2e/auction && node run.mjs ea6
+
+      - name: Keep the screenshots when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auction-browser-sweep
+          path: tests/e2e/auction/out
+          retention-days: 7
