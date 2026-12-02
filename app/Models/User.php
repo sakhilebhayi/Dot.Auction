@@ -32,7 +32,7 @@ class User extends Authenticatable
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -43,7 +43,7 @@ class User extends Authenticatable
     /**
      * The attributes that should be hidden for serialization.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $hidden = [
         'password',
@@ -55,7 +55,7 @@ class User extends Authenticatable
     /**
      * The accessors to append to the model's array form.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $appends = [
         'profile_photo_url',
@@ -119,7 +119,19 @@ class User extends Authenticatable
     }
 
     /**
+     * Typed copy of the Jetstream relation (same key and model), so static analysis knows what it returns.
+     *
+     * @return HasMany<Team, $this>
+     */
+    public function ownedTeams(): HasMany
+    {
+        return $this->hasMany(Team::class);
+    }
+
+    /**
      * Auctions this user is watching (buyer-side interest tracking).
+     *
+     * @return HasMany<Watchlist, $this>
      */
     public function watchlist(): HasMany
     {
@@ -128,6 +140,8 @@ class User extends Authenticatable
 
     /**
      * Bids this user has placed as a bidder.
+     *
+     * @return HasMany<Bid, $this>
      */
     public function bids(): HasMany
     {
@@ -136,6 +150,8 @@ class User extends Authenticatable
 
     /**
      * Auctions this user is selling.
+     *
+     * @return HasMany<Auction, $this>
      */
     public function auctions(): HasMany
     {

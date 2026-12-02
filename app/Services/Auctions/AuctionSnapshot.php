@@ -48,6 +48,7 @@ class AuctionSnapshot
     public function for(Auction|int $auction, ?User $viewer = null): array
     {
         $id = $auction instanceof Auction ? $auction->getKey() : $auction;
+        $viewerId = $viewer?->getKey();
 
         /** @var array<string, mixed>|null $row */
         $row = Cache::remember(self::cacheKey($id), self::CACHE_SECONDS, fn () => $this->read($id));
@@ -92,9 +93,9 @@ class AuctionSnapshot
             'starts_at' => $startsAt->toIso8601ZuluString(),
             'ends_at' => $endsAt->toIso8601ZuluString(),
             'seconds_remaining' => $status === 'active' ? max(0, (int) $now->diffInSeconds($endsAt, false)) : null,
-            'leading_bidder_is_me' => $viewer !== null
+            'leading_bidder_is_me' => $viewerId !== null
                 && $row['leading_bidder_id'] !== null
-                && (int) $row['leading_bidder_id'] === (int) $viewer->getKey(),
+                && (int) $row['leading_bidder_id'] === (int) $viewerId,
             'server_now' => $now->toIso8601ZuluString(),
             'server_now_ms' => (int) $now->getPreciseTimestamp(3),
             'poll_seconds' => $this->pollSeconds(),

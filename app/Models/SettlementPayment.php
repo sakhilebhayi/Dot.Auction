@@ -32,7 +32,7 @@ class SettlementPayment extends Model
     /**
      * Nothing is mass assignable: payment rows are written only by SettlementPayer and SettlementPaymentRecorder.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [];
 
@@ -44,6 +44,9 @@ class SettlementPayment extends Model
         'paid_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<AuctionSettlement, $this>
+     */
     public function settlement(): BelongsTo
     {
         return $this->belongsTo(AuctionSettlement::class, 'settlement_id');

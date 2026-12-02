@@ -121,7 +121,7 @@ class AccountEraser
             Auction::query()->where('seller_id', $locked->id)->where('status', 'draft')->get()->each->delete();
 
             $locked->teams()->detach();
-            $locked->ownedTeams->each(fn (Team $team) => $this->deletesTeams->delete($team));
+            $locked->ownedTeams->each(fn ($team) => $this->deletesTeams->delete($team));
 
             $locked->deleteProfilePhoto();
             $locked->tokens()->delete();

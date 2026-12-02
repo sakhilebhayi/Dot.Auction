@@ -10,9 +10,9 @@ use App\Models\User;
 use App\Models\Watchlist;
 use App\Support\PageRange;
 use Carbon\CarbonInterface;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -173,7 +173,7 @@ final class ViewerActivity
     {
         $settlements = AuctionSettlement::query()
             ->where('winner_id', $user->id)
-            ->whereIn('auction_id', $page->getCollection()->modelKeys())
+            ->whereIn('auction_id', $page->getCollection()->pluck('id')->all())
             ->get()->keyBy('auction_id');
 
         $page->getCollection()->each(fn (Auction $a) => $a->setRelation('settlement', $settlements->get($a->id)));

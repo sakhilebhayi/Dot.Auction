@@ -14,6 +14,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Columns selected by the list queries on top of the table (see AuctionBrowser::withCardData and ViewerActivity).
+ *
+ * @property-read int|string|null $viewer_leads
+ * @property-read int|null $leading_bidder_id
+ */
 class Auction extends Model
 {
     /** @use HasFactory<AuctionFactory> */

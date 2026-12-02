@@ -26,11 +26,11 @@ class DeleteUserForm extends JetstreamDeleteUserForm
 
     public string $confirmEmail = '';
 
-    public function confirmUserDeletion()
+    public function confirmUserDeletion(): void
     {
         $this->confirmEmail = '';
 
-        return parent::confirmUserDeletion();
+        parent::confirmUserDeletion();
     }
 
     public function deleteUser(Request $request, DeletesUsers $deleter, StatefulGuard $auth)

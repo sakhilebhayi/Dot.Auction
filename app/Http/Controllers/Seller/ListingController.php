@@ -51,7 +51,7 @@ class ListingController extends Controller
         )->paginate(15)->withQueryString();
         PageRange::within($auctions);
 
-        $ids = $auctions->getCollection()->modelKeys();
+        $ids = $auctions->getCollection()->pluck('id')->all();
 
         // The reserve decision a row is waiting on, and the payment behind a sold row: one query each for the whole page.
         $proposals = ReserveNotMetProposal::query()

@@ -21,6 +21,9 @@ return [
     | read and type times in this zone: listing forms, the bid panel,
     | settlements, notifications and e-mail data. See App\Services\DisplayTime.
     */
+    // Browser end-to-end suite only: binds a stand-in for InfoDot's redeem endpoint, and only in local or testing.
+    'e2e_fake_infodot' => (bool) env('AUCTION_E2E_FAKE_INFODOT', false),
+
     'display_timezone' => env('AUCTION_DISPLAY_TIMEZONE', 'Africa/Johannesburg'),
 
     /*

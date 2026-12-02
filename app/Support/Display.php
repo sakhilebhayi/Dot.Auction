@@ -69,14 +69,7 @@ final class Display
             $format = $year === Carbon::now($tz)->year ? 'D j M, H:i' : 'D j M Y, H:i';
         }
 
-        if (method_exists(Auction::class, 'localTime')) {
-            return Auction::localTime($at, $format ?? 'D j M, H:i', $withZone);
-        }
-
-        $local = Carbon::instance($at instanceof CarbonInterface ? $at->toDateTime() : $at)
-            ->setTimezone((string) config('auction.display_timezone', 'Africa/Johannesburg'));
-
-        return $local->format($format ?? 'D j M, H:i').($withZone ? ' '.$local->format('T') : '');
+        return Auction::localTime($at, $format, $withZone);
     }
 
     /**
