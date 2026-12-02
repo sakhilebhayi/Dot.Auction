@@ -23,6 +23,7 @@ class ListingTerms
         CarbonInterface $startsAt,
         CarbonInterface $endsAt,
         ?CarbonInterface $now = null,
+        bool $started = false,
     ): array {
         $now ??= now();
         $problems = [];
@@ -44,7 +45,8 @@ class ListingTerms
         } elseif (! $endsAt->greaterThan($startsAt)) {
             $problems['ends_at'] = 'The closing time must be after the opening time.';
         } else {
-            $opens = $startsAt->greaterThan($now) ? $startsAt : $now;
+            // A lot that is already running keeps its real opening time: its minimum run is measured from then, not from this edit.
+            $opens = ($started || $startsAt->greaterThan($now)) ? $startsAt : $now;
             $minMinutes = (int) config('auction.listing.min_duration_minutes', 60);
             $maxDays = (int) config('auction.listing.max_duration_days', 30);
 

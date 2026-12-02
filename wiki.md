@@ -25,7 +25,7 @@ Dot.Auction is the live-bidding platform of the Dot Ecosystem: sellers list item
 
 | Layer | Technology |
 |---|---|
-| Framework | Laravel 12 (PHP 8.4) |
+| Framework | Laravel 13 (PHP 8.5) |
 | Frontend | Livewire 3 · Alpine.js 3 · Tailwind CSS |
 | Auth / accounts | Laravel Jetstream + Sanctum, team-based accounts |
 | Realtime | Laravel Reverb (WebSocket bid broadcasting) |

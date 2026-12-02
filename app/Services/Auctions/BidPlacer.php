@@ -8,6 +8,7 @@ use App\Models\Bid;
 use App\Models\User;
 use App\Notifications\OutbidNotification;
 use App\Support\BidIntegrity;
+use App\Support\SafeNotify;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -123,7 +124,7 @@ class BidPlacer
                     event(new BidPlaced($bid));
 
                     if ($previousBidderId !== null && $previousBidderId !== $bid->bidder_id) {
-                        User::find($previousBidderId)?->notify(new OutbidNotification($bid));
+                        SafeNotify::send(User::find($previousBidderId), new OutbidNotification($bid));
                     }
                 });
 

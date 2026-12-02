@@ -8,6 +8,7 @@ use App\Models\SettlementPayment;
 use App\Notifications\SettlementPaidNotification;
 use App\Notifications\SettlementRefundedNotification;
 use App\Services\Paystack\VerifiedTransaction;
+use App\Support\SafeNotify;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -81,6 +82,12 @@ class SettlementPaymentRecorder
                 return self::HELD;
             }
 
+            // A refunded or operator-resolved payment is settled for good. A late or replayed charge.success for it must
+            // not turn the sale back into a paid one: the money was already returned or decided by a person.
+            if (in_array($payment->status, [SettlementPayment::REFUNDED, SettlementPayment::RESOLVED], true)) {
+                return self::HELD;
+            }
+
             if (! $tx->isSuccessful() && $source === self::FROM_CALLBACK) {
                 return $this->recordNonSuccess($payment, $tx);
             }
@@ -120,8 +127,8 @@ class SettlementPaymentRecorder
 
             DB::afterCommit(function () use ($settlement) {
                 $settlement->loadMissing(['auction', 'winner', 'seller']);
-                $settlement->winner?->notify(new SettlementPaidNotification($settlement, 'winner'));
-                $settlement->seller?->notify(new SettlementPaidNotification($settlement, 'seller'));
+                SafeNotify::send($settlement->winner, new SettlementPaidNotification($settlement, 'winner'));
+                SafeNotify::send($settlement->seller, new SettlementPaidNotification($settlement, 'seller'));
             });
 
             return self::PAID;
@@ -198,8 +205,8 @@ class SettlementPaymentRecorder
 
                 DB::afterCommit(function () use ($settlement) {
                     $settlement->loadMissing(['auction', 'winner', 'seller']);
-                    $settlement->winner?->notify(new SettlementRefundedNotification($settlement, 'winner'));
-                    $settlement->seller?->notify(new SettlementRefundedNotification($settlement, 'seller'));
+                    SafeNotify::send($settlement->winner, new SettlementRefundedNotification($settlement, 'winner'));
+                    SafeNotify::send($settlement->seller, new SettlementRefundedNotification($settlement, 'seller'));
                 });
             }
 

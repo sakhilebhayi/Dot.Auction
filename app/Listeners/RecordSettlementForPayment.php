@@ -8,6 +8,7 @@ use App\Models\AuctionSettlement;
 use App\Models\SettlementEvent;
 use App\Notifications\AuctionSoldNotification;
 use App\Services\Paystack\PaystackConfig;
+use App\Support\SafeNotify;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
@@ -88,6 +89,6 @@ class RecordSettlementForPayment implements ShouldQueue
             'note' => 'Sale recorded at '.$settlement->amount().' (winning bid #'.$event->winningBid->id.').',
         ]);
 
-        $auction->seller?->notify(new AuctionSoldNotification($auction, $settlement));
+        SafeNotify::send($auction->seller, new AuctionSoldNotification($auction, $settlement));
     }
 }

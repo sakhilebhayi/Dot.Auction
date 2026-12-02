@@ -312,6 +312,25 @@ class ListingManagementTest extends TestCase
         $this->assertSame(20000, Auction::toCents($auction->fresh()->starting_price));
     }
 
+    public function test_a_running_lot_with_under_an_hour_left_can_still_have_a_typo_fixed(): void
+    {
+        $seller = $this->seller();
+        $auction = Auction::factory()->create([
+            'seller_id' => $seller->id,
+            'status' => 'active',
+            'starts_at' => now()->subHours(5),
+            'ends_at' => now()->addMinutes(30),
+        ]);
+
+        app(ListingManager::class)->update($auction, [
+            'starting_price' => (string) $auction->starting_price, 'bid_increment' => (string) $auction->bid_increment,
+            'title' => 'Fixed typo', 'description' => 'x', 'category_id' => $this->category->id,
+            'ends_at' => $auction->ends_at,
+        ]);
+
+        $this->assertSame('Fixed typo', $auction->fresh()->title);
+    }
+
     public function test_ended_and_cancelled_auctions_cannot_be_edited(): void
     {
         $seller = $this->seller();
