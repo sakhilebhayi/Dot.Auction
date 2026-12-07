@@ -16,6 +16,7 @@ use App\Http\Controllers\RealtimeHealthController;
 use App\Http\Controllers\Seller\ImageController;
 use App\Http\Controllers\Seller\ListingController;
 use App\Http\Controllers\Settlements\SettlementController;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\User;
@@ -102,8 +103,12 @@ Route::middleware([
 
     // Seller listing management. Policy checks live in the controller and
     // SaveListingRequest; bid-dependent rules in App\Services\Auctions\ListingManager.
-    Route::prefix('seller/auctions')->name('seller.auctions.')->group(function () {
-        Route::get('/', [ListingController::class, 'index'])->name('index');
+    // R-81: the seller's listing desk is the one place where the person's companies follow InfoDot during a session
+    // (FollowBusinessContext, off unless DOTCONNECT_ENABLED; bootstrap/app.php runs it just ahead of the company check).
+    // The list of my listings is left out: it shows sold lots awaiting payment and carries the reserve decision, so it
+    // stays as open as the settlement pages (EnsureCompanyEntitled::SETTLEMENT). Nothing outside this group carries it.
+    Route::prefix('seller/auctions')->name('seller.auctions.')->middleware(FollowBusinessContext::class)->group(function () {
+        Route::get('/', [ListingController::class, 'index'])->withoutMiddleware(FollowBusinessContext::class)->name('index');
         Route::get('/create', [ListingController::class, 'create'])->name('create');
         Route::post('/', [ListingController::class, 'store'])->middleware('throttle:writes')->name('store');
         Route::get('/{auction}/edit', [ListingController::class, 'edit'])->name('edit');
