@@ -32,6 +32,7 @@ class RateLimitAndCsrfTest extends TestCase
         'POST /webhooks/paystack' => 'HMAC-SHA512 signature over the raw body, constant-time compare',
         'POST /broadcasting/auth' => 'framework route: answers with a channel signature that only the page itself can read (same-origin response), and only for a signed-in session',
         'POST /sso/backchannel-logout' => 'R-54: InfoDot posts a signed logout token (RS256 JWT checked against the issuer keys); no session, no browser',
+        'POST /api/connect/v1/events' => 'R-81: InfoDot posts changes to people and companies with a pass it signed (RS256 JWT checked against its keys, events scope); no session, no browser; 404 while DOTCONNECT_ENABLED is false',
         'POST /_boost/browser-logs' => 'Laravel Boost development log sink; only registered where boost is installed (dev dependency)',
     ];
 

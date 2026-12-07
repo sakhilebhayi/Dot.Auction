@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Http\Middleware\EnsurePlatformOperator;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Http\Middleware\KeepFlashForLivewire;
 use App\Http\Middleware\LimitLivewireUpdates;
 use App\Http\Middleware\SecurityHeaders;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -37,6 +39,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // R-50: the signed-in area closes when the person's current company no longer holds this platform in InfoDot. In the
         // web group (after the session starts); it leaves signed-out pages, sign-in, the hand-off, webhooks and /api alone.
         $middleware->web(append: [EnsureCompanyEntitled::class]);
+
+        // R-81: the follow of a person's companies from InfoDot (FollowBusinessContext, off unless DOTCONNECT_ENABLED) is
+        // NOT in the web group: it is route middleware on the seller's listing desk only (routes/web.php), so a lot's
+        // page, a bid (a Livewire call), a payment, Paystack's callback and its webhook never build or run it. Route
+        // middleware runs after the web group, and the follow has to come before the company check above, so the two are
+        // named here, in that order, at the place the company check already runs (after the route's bindings). The
+        // company check keeps its place on every route; only a route that carries the follow gets it moved in front.
+        $middleware->appendToPriorityList(SubstituteBindings::class, FollowBusinessContext::class);
+        $middleware->appendToPriorityList(FollowBusinessContext::class, EnsureCompanyEntitled::class);
 
         // Pin the Host header to the production host(s) (config security.trusted_hosts, default the APP_URL host).
         $middleware->trustHosts(at: fn () => TrustedHostList::patterns(), subdomains: false);

@@ -180,6 +180,10 @@ class RouteSweepTest extends TestCase
         // R-54: the shared sign-in package (packages/dot-sso-client). Registered always; every one answers 404 while DOTSSO_ENABLED is false.
         'GET /sso/login', 'GET /sso/callback', 'GET /sso/claim', 'POST /sso/claim', 'POST /sso/claim/resend', 'POST /sso/claim/cancel',
         'POST /sso/logout', 'POST /sso/backchannel-logout',
+        // R-81: Dot Connect's server-to-server routes (packages/dot-connect). Registered always; every one answers 404 while
+        // DOTCONNECT_ENABLED is false, and needs a pass signed by InfoDot (never a session) when it is on.
+        'POST /api/connect/v1/events', 'GET /api/connect/v1/health', 'GET /api/connect/v1/summary', 'GET /api/connect/v1/records',
+        'GET /api/connect/v1/open',
         // Local/testing only; absent in production (see test_dev_routes_exist_only_in_local_and_testing).
         'GET /dev/kit', 'GET /dev/login/{who}', 'GET /dev/logout',
     ];
