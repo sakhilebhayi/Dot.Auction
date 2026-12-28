@@ -84,7 +84,8 @@ class LivewireTamperTest extends TestCase
         $snapshot = Livewire::test(BidPanel::class, ['auction' => $lot])->call('snapshot')->effects['returns'][0] ?? null;
 
         $this->assertIsArray($snapshot);
-        $json = json_encode($snapshot);
+        // The clock is left out of the search: its digits can hold the reserve's by chance (1798497772000 holds 777).
+        $json = json_encode(array_diff_key($snapshot, ['server_now_ms' => 1]));
         foreach (['777', 'reserve', 'Rival', 'bidder_id', 'seller', 'email'] as $needle) {
             $this->assertStringNotContainsStringIgnoringCase($needle, $json, "the snapshot leaks '{$needle}'");
         }
