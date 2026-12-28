@@ -90,13 +90,6 @@
     --dsr-text-2: var(--c-ink-2);
     --dsr-text-3: var(--c-ink-3);
     --dsr-radius-panel: var(--r-2);
-    --dsr-filter-radius: var(--r-2);
-    --dsr-filter-bg: var(--c-raised);
-    --dsr-filter-ink: var(--c-ink);
-    --dsr-filter-placeholder: var(--c-ink-3);
-    --dsr-filter-border: var(--c-line-strong);
-    --dsr-filter-border-hover: var(--c-ink-3);
-    --dsr-filter-border-focus: var(--c-ink);
 }
 .dh .dsw {
     --dsw-btn-ink: var(--c-ink-2);
