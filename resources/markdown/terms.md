@@ -1,6 +1,16 @@
-_Last updated: 6 August 2026_
+_Last updated: 29 December 2026_
 
-These Terms & Conditions ("Terms") govern your use of Dot.Auction and any connected Dot Ecosystem platform you sign in to through it. Dot.Auction is operated by **BluePin Inc** ("BluePin", "we", "us", "our"). By creating an account or using Dot.Auction, you agree to these Terms.
+These Terms & Conditions ("Terms") govern your use of Dot.Auction and any connected Dot Ecosystem platform you sign in to through it. Dot.Auction is operated by **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"). By creating an account or using Dot.Auction, you agree to these Terms.
+
+## Please read this first: general guidance, not advice
+
+**Dot.Auction is a tool to help with your work. Any guidance, templates, examples, calculations and suggestions in it are general information. They are not financial, investment, tax, legal, accounting or other professional advice, and they are not business advice written for your situation.**
+
+- **The guidance has not been tested in real businesses.** Unless a page says otherwise, we have not tried this content out in real businesses, and we do not promise that it suits you or that it will bring a particular result.
+- **Ask a professional.** Rules and facts change, and we can make mistakes. Check the official source, and speak to a registered professional who knows your situation before a decision that matters.
+- **You decide.** You are responsible for your decisions and for what happens in your business.
+
+As far as the law allows, we are not liable for loss or damage that comes from relying on this content. Nothing in these terms takes away a right that the law says cannot be taken away, including your rights under the Consumer Protection Act, and nothing here excludes liability for our own gross negligence.
 
 ## 1. Your account
 
@@ -33,7 +43,7 @@ We aim to keep Dot.Auction and its live-bidding infrastructure available and rel
 
 ## 6. Disclaimers and limitation of liability
 
-Dot.Auction connects buyers and sellers; we are not a party to the sale itself, and we don't guarantee the condition, authenticity, or delivery of any listed item. To the fullest extent permitted by law, BluePin is not liable for indirect, incidental, or consequential loss arising from a transaction between a buyer and seller, or from your use of Dot.Auction generally.
+Dot.Auction connects buyers and sellers; we are not a party to the sale itself, and we don't guarantee the condition, authenticity, or delivery of any listed item. To the fullest extent permitted by law, BluPin is not liable for indirect, incidental, or consequential loss arising from a transaction between a buyer and seller, or from your use of Dot.Auction generally.
 
 ## 7. Termination
 
