@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,6 +16,17 @@ use Illuminate\Support\Facades\DB;
  */
 final class BidIntegrity
 {
+    /**
+     * Whether this person still has an account. Read inside the transaction and held until it ends, so an account cannot be
+     * deleted while its owner bids, buys or lists, and nobody who has just left can still win a lot (AccountEraser locks the same row).
+     */
+    public static function hasAccount(User $user): bool
+    {
+        $person = User::query()->sharedLock()->find($user->getKey());
+
+        return $person !== null && ! $person->isAnonymised();
+    }
+
     public static function sharesTeam(int $userId, int $otherUserId): bool
     {
         if ($userId === $otherUserId) {

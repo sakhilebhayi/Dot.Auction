@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\OutbidNotification;
 use App\Support\BidIntegrity;
 use App\Support\SafeNotify;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -47,6 +48,10 @@ class BuyNowPurchaser
 
             if ($locked->buy_now_price === null) {
                 throw new BidRejected('This auction has no Buy Now price.');
+            }
+
+            if (! BidIntegrity::hasAccount($buyer)) {
+                throw new BidRejected('This account has been deleted.');
             }
 
             if ($buyer->getKey() === $locked->seller_id) {
@@ -112,6 +117,6 @@ class BuyNowPurchaser
             });
 
             return $bid;
-        });
+        }, TakeTurns::TRIES);
     }
 }

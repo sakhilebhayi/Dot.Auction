@@ -43,15 +43,18 @@ class WatchToggle extends Component
         $userId = auth()->id();
         $existing = Watchlist::query()->where('user_id', $userId)->where('auction_id', $auction->id);
 
-        if (! $existing->exists() && ! Display::isWatchable($auction)) {
+        $watched = $existing->exists(); // asked once: a press on another screen in between must not turn Watch into Stop watching
+
+        if (! $watched && ! Display::isWatchable($auction)) {
             return; // closed or cancelled: nothing left to watch for (removing a watch is always allowed)
         }
 
-        if ($existing->exists()) {
+        if ($watched) {
             $existing->delete();
             $this->watching = false;
         } else {
-            Watchlist::create(['user_id' => $userId, 'auction_id' => $auction->id]);
+            // Pressed twice, or on two screens, at the same moment: watched once, and nobody sees an error.
+            Watchlist::createOrFirst(['user_id' => $userId, 'auction_id' => $auction->id]);
             $this->watching = true;
         }
     }

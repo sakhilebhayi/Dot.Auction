@@ -10,6 +10,7 @@ use App\Models\AuctionSettlement;
 use App\Models\Bid;
 use App\Models\ReserveNotMetProposal;
 use App\Notifications\AuctionWonNotification;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -82,7 +83,7 @@ class AuctionSettler
             DB::afterCommit(fn () => event(new ReserveNotMet($proposal)));
 
             return true;
-        });
+        }, TakeTurns::TRIES);
     }
 
     /**
@@ -124,6 +125,6 @@ class AuctionSettler
             app(RecordSettlementForPayment::class)->handle(new AuctionSettled($locked, $topBid));
 
             return AuctionSettlement::query()->where('auction_id', $locked->id)->exists();
-        });
+        }, TakeTurns::TRIES);
     }
 }

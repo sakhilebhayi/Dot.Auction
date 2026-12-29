@@ -52,7 +52,8 @@ class WatchlistButton extends Component
             $this->watching = false;
             $this->message = 'Removed from your watchlist.';
         } else {
-            Watchlist::create([
+            // Pressed twice, or on two screens, at the same moment: watched once, and nobody sees an error.
+            Watchlist::createOrFirst([
                 'user_id' => auth()->id(),
                 'auction_id' => $this->auction->id,
             ]);
