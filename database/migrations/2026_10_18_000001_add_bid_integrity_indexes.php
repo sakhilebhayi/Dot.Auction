@@ -21,9 +21,19 @@ return new class extends Migration
 
         $driver = DB::connection()->getDriverName();
 
-        // A partial unique index is only available on SQLite and PostgreSQL.
-        // MySQL/MariaDB have no equivalent: there the auction row lock taken
-        // by App\Services\Auctions\BidPlacer is the sole guarantee.
+        // A partial unique index is only available on SQLite and PostgreSQL. MariaDB has none: there a column of its own
+        // says "winning" or nothing, and an auction can have "winning" once (nothing may repeat).
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $this->demoteDuplicateWinners();
+
+            Schema::table('bids', function (Blueprint $table) {
+                $table->unsignedTinyInteger('winning_once')->virtualAs('if(is_winning, 1, null)')->invisible();
+                $table->unique(['auction_id', 'winning_once'], self::WINNER_INDEX);
+            });
+
+            return;
+        }
+
         if (! in_array($driver, ['sqlite', 'pgsql'], true)) {
             return;
         }
@@ -36,7 +46,16 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('DROP INDEX IF EXISTS '.self::WINNER_INDEX);
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            Schema::table('bids', function (Blueprint $table) {
+                // MariaDB keeps an index that a reference relies on, so the reference gets its own first.
+                $table->index('auction_id', 'bids_auction_id_foreign');
+                $table->dropUnique(self::WINNER_INDEX);
+                $table->dropColumn('winning_once');
+            });
+        } else {
+            DB::statement('DROP INDEX IF EXISTS '.self::WINNER_INDEX);
+        }
 
         Schema::table('auctions', function (Blueprint $table) {
             $table->dropIndex('auctions_status_ends_at_index');

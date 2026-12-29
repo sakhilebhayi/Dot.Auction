@@ -47,8 +47,8 @@ class ParallelBiddingPostgresTest extends TestCase
     /** Skips unless the database can be shared by several real connections. The SQLite variant overrides this. */
     protected function prepareDatabase(): void
     {
-        if (DB::connection()->getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Needs PostgreSQL: row locks and several real connections.');
+        if (! in_array(DB::connection()->getDriverName(), ['pgsql', 'mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Needs PostgreSQL or MariaDB: row locks and several real connections.');
         }
     }
 
@@ -60,7 +60,7 @@ class ParallelBiddingPostgresTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (in_array(DB::connection()->getDriverName(), ['pgsql', 'sqlite'], true) && Schema::hasTable('auctions') && $this->auctionIds !== []) {
+        if (in_array(DB::connection()->getDriverName(), ['pgsql', 'mysql', 'mariadb', 'sqlite'], true) && Schema::hasTable('auctions') && $this->auctionIds !== []) {
             DB::table('notifications')->whereIn('notifiable_id', $this->userIds)->delete();
             DB::table('auctions')->whereIn('id', $this->auctionIds)->delete();
             DB::table('auction_categories')->whereIn('id', $this->categoryIds)->delete();

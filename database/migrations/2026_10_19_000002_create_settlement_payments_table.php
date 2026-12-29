@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -23,12 +24,16 @@ return new class extends Migration
             $table->id();
             $table->foreignUuid('settlement_id')->nullable()->constrained('auction_settlements')->nullOnDelete();
             $table->string('provider', 20)->default('paystack');
-            $table->string('reference', 191)->unique();
+            // Compared letter for letter, as on SQLite.
+            $table->string('reference', 191)->unique()
+                ->collation(in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? 'utf8mb4_bin' : null);
             $table->unsignedBigInteger('amount_cents')->nullable();
             $table->char('currency', 3)->nullable();
             $table->string('status', 20)->default('initiated');
             $table->string('reason', 40)->nullable();
-            $table->string('provider_transaction_id', 64)->nullable();
+            // Compared letter for letter, as on SQLite.
+            $table->string('provider_transaction_id', 64)->nullable()
+                ->collation(in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? 'utf8mb4_bin' : null);
             $table->text('authorization_url')->nullable();
             $table->unsignedBigInteger('initiated_by')->nullable();
             $table->timestamp('expires_at')->nullable();

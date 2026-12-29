@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\OutbidNotification;
 use App\Support\BidIntegrity;
 use App\Support\SafeNotify;
+use App\Support\TakeTurns;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,12 @@ class BidPlacer
 
         try {
             return DB::transaction(function () use ($auctionId, $bidder, $amountCents, $tokenKey, &$tokenClaimed) {
+                // This runs again when the database undid a try because two changes blocked each other: the token is free again.
+                if ($tokenClaimed && $tokenKey !== null) {
+                    Cache::forget($tokenKey);
+                    $tokenClaimed = false;
+                }
+
                 $locked = Auction::query()->lockForUpdate()->find($auctionId);
 
                 if ($locked === null) {
@@ -58,6 +65,10 @@ class BidPlacer
 
                 if (! $locked->isActive()) {
                     throw new BidRejected('This auction is no longer active.');
+                }
+
+                if (! BidIntegrity::hasAccount($bidder)) {
+                    throw new BidRejected('This account has been deleted.');
                 }
 
                 if ($bidder->getKey() === $locked->seller_id) {
@@ -129,7 +140,7 @@ class BidPlacer
                 });
 
                 return $bid;
-            });
+            }, TakeTurns::TRIES);
         } catch (\Throwable $e) {
             // A failed attempt must not burn the client's token, or the
             // bidder could never retry the same form after fixing it.

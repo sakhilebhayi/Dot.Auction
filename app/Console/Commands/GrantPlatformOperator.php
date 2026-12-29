@@ -140,6 +140,6 @@ class GrantPlatformOperator extends Command
 
     private function findUser(string $email): ?User
     {
-        return User::query()->whereRaw('lower(email) = ?', [strtolower(trim($email))])->first();
+        return User::whoHasTheAddress($email);
     }
 }

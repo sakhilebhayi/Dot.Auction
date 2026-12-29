@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Schema;
  * PostgreSQL (production) gets both triggers. SQLite (development and the default test database) gets the UPDATE trigger
  * only: a DELETE trigger that names `auctions` makes SQLite refuse the table rebuilds Laravel does for key changes
  * (`alter table __temp__auctions rename`), so on SQLite deleting a bid is guarded by the application tests, not the
- * database. Any other driver is left alone. A later SQLite migration that rebuilds `bids` drops the trigger: add it again
+ * database. MariaDB gets both triggers, like PostgreSQL (its cascades do not run triggers, so deleting an auction still removes
+ * its bids). Any other driver is left alone. A later SQLite migration that rebuilds `bids` drops the trigger: add it again
  * there (Security\BidsAreAppendOnlyTest fails if that happens).
  */
 return new class extends Migration
@@ -72,6 +73,29 @@ BEGIN
 END
 SQL);
 
+            return;
+        }
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_update');
+            DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_delete');
+            DB::unprepared(<<<'SQL'
+CREATE TRIGGER bids_append_only_update BEFORE UPDATE ON bids FOR EACH ROW
+BEGIN
+    IF NOT (NEW.amount <=> OLD.amount AND NEW.bidder_id <=> OLD.bidder_id AND NEW.auction_id <=> OLD.auction_id
+        AND NEW.created_at <=> OLD.created_at AND NEW.is_auto_bid <=> OLD.is_auto_bid) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'bids are append-only: only is_winning may change';
+    END IF;
+END
+SQL);
+            DB::unprepared(<<<'SQL'
+CREATE TRIGGER bids_append_only_delete BEFORE DELETE ON bids FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM auctions WHERE id = OLD.auction_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'bids are append-only: a bid cannot be deleted while its auction exists';
+    END IF;
+END
+SQL);
         }
     }
 
@@ -83,7 +107,7 @@ SQL);
             DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_update ON bids');
             DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_delete ON bids');
             DB::unprepared('DROP FUNCTION IF EXISTS bids_are_append_only()');
-        } elseif ($driver === 'sqlite') {
+        } elseif (in_array($driver, ['sqlite', 'mysql', 'mariadb'], true)) {
             DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_update');
             DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_delete');
         }

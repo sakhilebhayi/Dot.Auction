@@ -546,7 +546,7 @@ class AuctionDemoSeeder extends Seeder
 
         if ($driver === 'pgsql') {
             DB::unprepared('ALTER TABLE bids DISABLE TRIGGER bids_append_only_update');
-        } elseif ($driver === 'sqlite') {
+        } elseif (in_array($driver, ['sqlite', 'mysql', 'mariadb'], true)) {
             DB::unprepared('DROP TRIGGER IF EXISTS bids_append_only_update');
         }
 
@@ -555,7 +555,7 @@ class AuctionDemoSeeder extends Seeder
         } finally {
             if ($driver === 'pgsql') {
                 DB::unprepared('ALTER TABLE bids ENABLE TRIGGER bids_append_only_update');
-            } elseif ($driver === 'sqlite') {
+            } elseif (in_array($driver, ['sqlite', 'mysql', 'mariadb'], true)) {
                 (require database_path('migrations/2026_11_09_000001_make_bids_append_only.php'))->up();
             }
         }

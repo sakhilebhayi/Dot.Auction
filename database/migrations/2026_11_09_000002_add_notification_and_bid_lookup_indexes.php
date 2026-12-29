@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  *    dashboard) look up by bidder and then by auction; (bidder_id, auction_id, amount) answers all three from the index.
  *
  * Plain additive indexes, each skipped if it already exists (the migration is safe to run twice and on a shared database).
- * They are written as SQL so the partial index is portable (PostgreSQL and SQLite both support it).
+ * They are written as SQL so the partial index is portable (PostgreSQL and SQLite both support it). MariaDB has no partial
+ * indexes: there read_at is the last column, so the unread rows of a person still lie together.
  */
 return new class extends Migration
 {
@@ -30,14 +31,19 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::INDEXES as $name => $definition) {
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+                $definition = str_replace(') WHERE read_at IS NULL', ', read_at)', $definition);
+            }
+
             DB::statement("CREATE INDEX IF NOT EXISTS {$name} ON {$definition}");
         }
     }
 
     public function down(): void
     {
-        foreach (array_keys(self::INDEXES) as $name) {
-            DB::statement("DROP INDEX IF EXISTS {$name}");
+        foreach (self::INDEXES as $name => $definition) {
+            $on = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) ? ' ON '.strtok($definition, ' ') : '';
+            DB::statement("DROP INDEX IF EXISTS {$name}{$on}");
         }
     }
 };

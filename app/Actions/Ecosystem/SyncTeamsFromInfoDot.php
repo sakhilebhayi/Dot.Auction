@@ -4,6 +4,8 @@ namespace App\Actions\Ecosystem;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Support\TakeTurns;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Jetstream\Jetstream;
@@ -44,7 +46,9 @@ class SyncTeamsFromInfoDot
         $admitted = $listed->filter(fn ($t) => ! array_key_exists('entitled', $t) || $t['entitled'] === true);
         $refused = $listed->keys()->diff($admitted->keys())->all();
 
-        DB::transaction(function () use ($user, $listed, $admitted, $refused, $identity, $followActive) {
+        TakeTurns::on($user, function () use ($user, $listed, $admitted, $refused, $identity, $followActive) {
+            $this->holdTheirCompanies($user, $listed->keys()->all());
+
             foreach ($admitted as $uuid => $info) {
                 $this->apply($user, (string) $uuid, $info);
                 $this->forgetCachedTeams($user);
@@ -92,7 +96,21 @@ class SyncTeamsFromInfoDot
                     $user->switchTeam($next);
                 }
             }
-        });
+        }, $user);
+    }
+
+    /**
+     * Colleagues can sign in at the same moment. Who owns a company and who can take it over is decided by one of them at a time, or a company
+     * could be handed to someone who is just leaving it.
+     *
+     * @param  list<int|string>  $named
+     */
+    private function holdTheirCompanies(User $user, array $named): void
+    {
+        $this->forgetCachedTeams($user);
+        DB::table('teams')->whereIn('id', $user->allTeams()->pluck('id')->all())->orWhereIn('infodot_team_uuid', array_map('strval', $named))
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $this->forgetCachedTeams($user);
     }
 
     /** Membership checks read relations cached on the model; reload after changing them. */
@@ -114,12 +132,17 @@ class SyncTeamsFromInfoDot
                 return;
             }
 
-            $team = Team::forceCreate([
-                'user_id' => $user->id,
-                'name' => (string) ($info['name'] ?? 'Company'),
-                'personal_team' => false,
-                'infodot_team_uuid' => $uuid,
-            ]);
+            try {
+                $team = DB::transaction(fn () => Team::forceCreate([
+                    'user_id' => $user->id,
+                    'name' => (string) ($info['name'] ?? 'Company'),
+                    'personal_team' => false,
+                    'infodot_team_uuid' => $uuid,
+                ]));
+            } catch (UniqueConstraintViolationException) {
+                // A colleague signed in at the same moment and opened it: this person joins it.
+                $team = Team::where('infodot_team_uuid', $uuid)->lockForUpdate()->firstOrFail();
+            }
         } elseif (filled($info['name'] ?? null) && $team->name !== $info['name']) {
             $team->forceFill(['name' => $info['name']])->save();
         }

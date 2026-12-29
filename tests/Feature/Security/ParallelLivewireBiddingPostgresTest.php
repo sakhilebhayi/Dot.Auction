@@ -31,8 +31,8 @@ class ParallelLivewireBiddingPostgresTest extends TestCase
     {
         parent::setUp();
 
-        if (DB::connection()->getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Needs PostgreSQL: row locks and several real connections.');
+        if (! in_array(DB::connection()->getDriverName(), ['pgsql', 'mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Needs PostgreSQL or MariaDB: row locks and several real connections.');
         }
 
         if (! function_exists('proc_open')) {
@@ -46,7 +46,7 @@ class ParallelLivewireBiddingPostgresTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'pgsql' && Schema::hasTable('auctions')) {
+        if (in_array(DB::connection()->getDriverName(), ['pgsql', 'mysql', 'mariadb'], true) && Schema::hasTable('auctions')) {
             DB::table('notifications')->whereIn('notifiable_id', $this->userIds)->delete();
             DB::table('auctions')->whereIn('id', $this->auctionIds)->delete();
             DB::table('auction_categories')->whereIn('id', $this->categoryIds)->delete();
