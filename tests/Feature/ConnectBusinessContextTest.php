@@ -222,7 +222,7 @@ class ConnectBusinessContextTest extends TestCase
         $work();
         $this->counting = false;
 
-        return array_values(array_filter($this->writes, fn (string $sql) => preg_match('/^\s*delete from "team_user"/i', $sql) === 1));
+        return array_values(array_filter($this->writes, fn (string $sql) => preg_match('/^\s*delete from ["`]team_user["`]/i', $sql) === 1));
     }
 
     /** A Livewire component's snapshot on a page, as the browser holds it. */

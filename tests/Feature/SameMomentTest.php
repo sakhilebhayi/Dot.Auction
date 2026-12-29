@@ -8,6 +8,7 @@ use App\Livewire\Buyer\WatchToggle;
 use App\Models\Auction;
 use App\Models\Bid;
 use App\Models\User;
+use App\Models\Watchlist;
 use App\Services\Auctions\AccountEraser;
 use App\Services\Auctions\BidPlacer;
 use App\Services\Auctions\BidRejected;
@@ -15,6 +16,7 @@ use App\Services\Auctions\BuyNowPurchaser;
 use App\Services\Auctions\ListingManager;
 use App\Services\Auctions\ListingRejected;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -39,6 +41,14 @@ class SameMomentTest extends TestCase
         $this->assertTrue($made->is(app(ProvisionUserFromInfoDot::class)->create('new@example.test', 'New Person', $uuid)));
         // The same address with another InfoDot identity is not the same person.
         $this->assertThrows(fn () => app(ProvisionUserFromInfoDot::class)->create('new@example.test', 'Someone', '22222222-2222-4222-8222-222222222222'));
+    }
+
+    public function test_an_address_belongs_to_one_person_accents_included(): void
+    {
+        $jose = User::factory()->create(['email' => 'jose@example.test']);
+
+        $this->assertTrue($jose->is(User::whoHasTheAddress(' JOSE@example.test ')));
+        $this->assertNull(User::whoHasTheAddress('josé@example.test'));
     }
 
     public function test_somebody_who_has_just_left_cannot_bid_buy_or_list(): void
@@ -78,5 +88,24 @@ class SameMomentTest extends TestCase
             $this->assertContains($me->id, $this->landed);
             $this->assertSame(1, DB::table('watchlists')->where('user_id', $me->id)->count());
         }
+    }
+
+    public function test_a_watch_added_and_taken_away_on_another_screen_in_the_same_instant_is_added(): void
+    {
+        $person = User::factory()->create();
+        $auction = Auction::factory()->create();
+        $tries = 0;
+        // The other screen's watch is in the way of the first try, and gone when this one looks for it.
+        Watchlist::creating(function () use (&$tries): void {
+            if (++$tries === 1) {
+                throw new UniqueConstraintViolationException('testing', 'insert', [], new \Exception('taken'));
+            }
+        });
+        $this->actingAs($person);
+
+        Watchlist::watch($person->id, $auction->id);
+
+        $this->assertSame(2, $tries);
+        $this->assertSame(1, Watchlist::query()->count());
     }
 }

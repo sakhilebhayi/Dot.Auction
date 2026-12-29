@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Models\Concerns\HasUserScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Throwable;
 
 /**
  * Eloquent model for the `watchlists` table (buyer interest tracking).
@@ -34,6 +36,15 @@ class Watchlist extends Model
     protected $fillable = ['user_id', 'auction_id'];
 
     protected $casts = ['ending_soon_notified_at' => 'datetime'];
+
+    /**
+     * Watched once, however many screens press at the same moment. Another screen can add the watch and take it away again between this one's two
+     * looks at it; then this one simply adds it.
+     */
+    public static function watch(int $userId, int $auctionId): self
+    {
+        return retry(3, fn (): self => self::createOrFirst(['user_id' => $userId, 'auction_id' => $auctionId]), when: fn (Throwable $e): bool => $e instanceof UniqueConstraintViolationException);
+    }
 
     public function user(): BelongsTo
     {

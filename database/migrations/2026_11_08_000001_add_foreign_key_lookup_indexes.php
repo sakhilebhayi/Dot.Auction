@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -50,8 +51,14 @@ return new class extends Migration
     public function down(): void
     {
         foreach (self::INDEXES as $table => $indexes) {
-            foreach (array_keys($indexes) as $name) {
+            foreach ($indexes as $name => $columns) {
                 if (Schema::hasIndex($table, $name)) {
+                    // MariaDB keeps an index that a reference relies on, so the reference gets its own first.
+                    $own = $table.'_'.$columns[0].'_foreign';
+                    if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && ! Schema::hasIndex($table, $own)) {
+                        Schema::table($table, fn (Blueprint $t) => $t->index($columns[0], $own));
+                    }
+
                     Schema::table($table, fn (Blueprint $t) => $t->dropIndex($name));
                 }
             }

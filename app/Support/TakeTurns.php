@@ -34,6 +34,40 @@ final class TakeTurns
     }
 
     /**
+     * A turn on one thing, which is read again first: the decision is made on what is saved now, not on what the page showed.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
+    public static function fresh(Model $row, Closure $change, Model ...$changed): mixed
+    {
+        return self::on($row, function () use ($row, $change) {
+            $row->refresh();
+
+            return $change();
+        }, ...$changed);
+    }
+
+    /**
+     * A turn in the whole business, for what has to be the only one of its kind there.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
+    public static function inBusiness(int $teamId, Closure $change, Model ...$changed): mixed
+    {
+        return self::again(function () use ($teamId, $change) {
+            self::hold('teams', $teamId);
+
+            return $change();
+        }, ...$changed);
+    }
+
+    /**
      * The same without a turn, for changes that need none.
      *
      * @template T

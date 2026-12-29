@@ -77,7 +77,7 @@ class OperatorPaymentsPageTest extends TestCase
         $page->assertSeeText('R1,234.50')->assertSee('Tue 10 Nov, 09:00 SAST');
         $this->assertStringContainsString('<title>Payment operations | ', $html);
         $this->assertMatchesRegularExpression('/<h1[^>]*>\s*Payment operations\s*<\/h1>/', $html);
-        $this->assertStringNotContainsString('UTC', $html);
+        $this->assertStringNotContainsString('UTC', strip_tags($html)); // the words on the page: a random token in its code can hold these letters
     }
 
     public function test_the_empty_state_and_the_nothing_needs_attention_state(): void

@@ -32,7 +32,7 @@ class WatchlistKeyShapeTest extends TestCase
         $auction = Auction::factory()->create();
         $inserts = [];
         DB::listen(function (QueryExecuted $query) use (&$inserts) {
-            if (str_starts_with(strtolower($query->sql), 'insert into "watchlists"')) {
+            if (preg_match('/^insert into ["`]watchlists["`]/i', $query->sql) === 1) {
                 $inserts[] = $query->sql;
             }
         });

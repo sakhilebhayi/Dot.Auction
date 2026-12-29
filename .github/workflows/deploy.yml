@@ -315,6 +315,7 @@ jobs:
           DBDRIVER="$(grep -E '^DB_CONNECTION=' .env | tail -1 | cut -d= -f2- | tr -d "\"' " || true)"
           case "${DBDRIVER:-}" in
             sqlite) echo "== Database: sqlite. The database file is inside the rollback copy." ;;
+            mysql|mariadb) echo "== Database: MariaDB. A copy of its own is taken before migrations run." ;;
             *) echo "== Database: ${DBDRIVER:-unset}. It is NOT inside the rollback copy: confirm a database backup exists before migrations run." ;;
           esac
 
@@ -520,8 +521,22 @@ jobs:
           $PHP artisan migrate:status --pending 2>&1 | tail -25 || true
           # EA-2: a consistent, integrity-checked copy of the SQLite database, taken with the site down and before any
           # migration. The rollback tar above copied the live file while it could still be written to.
+          # On MariaDB the same: a dump of the whole database, read back and checked for every table. A kind of database nobody copies here
+          # stops the release.  Restore: php artisan down; gunzip -c <copy> | mariadb <database>; php artisan up
+          restore_point() {
+            case "${DBDRIVER:-}" in
+              sqlite) $PHP artisan auction:db-snapshot "$HOME/dot-auction-db-backups" --keep=5 ;;
+              mysql|mariadb)
+                local OUT="$HOME/dot-auction-db-backups/dot-auction-db-$STAMP.sql.gz"
+                ( umask 077; mkdir -p "$HOME/dot-auction-db-backups"; DEPLOY_PATH="$DEPLOY_PATH" OUT="$OUT" $PHP scripts/deploy/mariadb-copy.php ) || { rm -f "$OUT"; return 1; }
+                chmod 600 "$OUT"
+                ls -1t "$HOME"/dot-auction-db-backups/dot-auction-db-*.sql.gz | tail -n +6 | xargs -r rm -f
+                echo " tables copied: $OUT ($(du -h "$OUT" | cut -f1))" ;;
+              *) echo "DB_CONNECTION is '${DBDRIVER:-}': this deploy cannot copy that database."; return 1 ;;
+            esac
+          }
           if [ "$MIGRATE" = "yes" ]; then
-            if ! $PHP artisan auction:db-snapshot "$HOME/dot-auction-db-backups" --keep=5; then
+            if ! restore_point; then
               $PHP artisan up || true
               echo "::error::No consistent database copy could be taken, so no migration ran. The site is back UP on the new code; run this workflow again."
               exit 1

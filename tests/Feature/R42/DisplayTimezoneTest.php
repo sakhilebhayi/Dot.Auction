@@ -146,7 +146,7 @@ class DisplayTimezoneTest extends TestCase
         $html = $this->actingAs($winner)->get(route('settlements.show', $settlement))->assertOk()->getContent();
 
         $this->assertStringContainsString('Tue 10 Nov, 09:00 SAST', $html);
-        $this->assertStringNotContainsString('UTC', $html);
+        $this->assertStringNotContainsString('UTC', strip_tags($html)); // the words on the page: a random token in its code can hold these letters
     }
 
     public function test_the_ending_soon_event_carries_the_local_offset(): void

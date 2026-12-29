@@ -75,6 +75,14 @@ class User extends Authenticatable
         ];
     }
 
+    /** The account with this address, whatever the capitals. Letter for letter otherwise: the database may treat e and é as one. */
+    public static function whoHasTheAddress(string $email): ?self
+    {
+        $email = mb_strtolower(trim($email));
+
+        return self::query()->whereRaw('lower(email) = ?', [$email])->get()->first(fn (self $user): bool => mb_strtolower($user->email) === $email);
+    }
+
     /**
      * Platform operators run the Auction deployment itself (the payment-operations pages). This is
      * deliberately unrelated to any team role or to who sells or bids. Not mass assignable: it is

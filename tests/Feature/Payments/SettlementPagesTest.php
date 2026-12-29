@@ -64,7 +64,7 @@ class SettlementPagesTest extends TestCase
             $this->assertStringNotContainsString($phrase, $text, "$status as $viewer: must not show \"$phrase\"");
         }
         $page->assertSeeText('R1,234.50');
-        $this->assertStringNotContainsString('UTC', $page->getContent());
+        $this->assertStringNotContainsString('UTC', $text); // the words on the page: a random token in its code can hold these letters
         $this->assertMatchesRegularExpression('/<h1[^>]*>\s*Payment for /', $page->getContent());
         $this->assertStringContainsString('<title>Payment for ', $page->getContent());
     }
