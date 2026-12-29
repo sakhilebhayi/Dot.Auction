@@ -195,12 +195,16 @@ jobs:
           everything > before.txt; keys > keys-before.txt
           [ "$(grep -c '^CREATE TABLE' before.txt)" -ge 25 ]; [ "$(grep -c '^INSERT INTO' before.txt)" -ge 200 ]
           # The deploy's own steps, taken out of the deploy script, with the settings where the live site keeps them: in .env.
-          mkdir -p site; ln -s ../scripts site/scripts; sed -e '/^DB_/d' .env > site/.env; printf 'DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_USERNAME=root\nDB_PASSWORD=\nDB_DATABASE=dotauction\n' >> site/.env
+          mkdir -p site; ln -s ../scripts site/scripts; sed -e '/^DB_/d' .env > site/.env
+          # Quoted, as the move writes them.
+          printf "DB_CONNECTION='mysql'\nDB_HOST='127.0.0.1'\nDB_PORT='3306'\nDB_USERNAME='root'\nDB_PASSWORD=''\nDB_DATABASE='dotauction'\n" >> site/.env
           sed -e 's/^          //' .github/workflows/deploy.yml | awk '/^restore_point\(\) \{/ {on = 1} on {print} on && /^fi$/ {exit}' > copy.sh
           grep -q 'if ! restore_point' copy.sh
+          grep -E '^ +DBDRIVER=' .github/workflows/deploy.yml > driver.sh; [ "$(wc -l < driver.sh)" = 1 ]
           cat > try.sh <<'Q'
           set -euo pipefail
-          cd "$TOP/site"; DEPLOY_PATH="$PWD" MIGRATE=yes STAMP="$1" PHP="$TOP/php-here" DBDRIVER="${2:-mysql}"
+          cd "$TOP/site"; DEPLOY_PATH="$PWD" MIGRATE=yes STAMP="$1" PHP="$TOP/php-here"
+          . "$TOP/driver.sh"; [ "$DBDRIVER" = mysql ]; DBDRIVER="${2:-$DBDRIVER}"
           . "$TOP/copy.sh"; echo "the deploy goes on"
           Q
           printf '#!/bin/sh\n[ "$1" != artisan ] || { echo "asked: $*" >> "$TOP/asked.txt"; exit 0; }\nexec php "$@"\n' > php-here; chmod +x php-here
@@ -208,7 +212,7 @@ jobs:
           try one | tee said.txt; grep -q 'the deploy goes on' said.txt; [ ! -e asked.txt ]
           COPY="$HOME/dot-auction-db-backups/dot-auction-db-one.sql.gz"; ls -la "$COPY"; [ "$(stat -c %a "$COPY")" = 600 ]
           echo "== a failed copy stops the deploy, leaves nothing behind and brings the site back"
-          sed -i 's/^DB_DATABASE=dotauction/DB_DATABASE=nowhere/' site/.env
+          sed -i "s/^DB_DATABASE='dotauction'/DB_DATABASE='nowhere'/" site/.env
           if try two; then echo "::error::a failed copy said it succeeded"; exit 1; fi
           [ ! -e "$HOME/dot-auction-db-backups/dot-auction-db-two.sql.gz" ]; grep -q 'artisan up' asked.txt
           if try three pgsql; then echo "::error::a database nobody copies was let through"; exit 1; fi
