@@ -49,7 +49,7 @@ return new class extends Migration
         if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             Schema::table('bids', function (Blueprint $table) {
                 // MariaDB keeps an index that a reference relies on, so the reference gets its own first.
-                $table->index('auction_id', 'bids_auction_id_foreign');
+                Schema::hasIndex('bids', 'bids_auction_id_foreign') || $table->index('auction_id', 'bids_auction_id_foreign');
                 $table->dropUnique(self::WINNER_INDEX);
                 $table->dropColumn('winning_once');
             });
