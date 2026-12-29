@@ -53,8 +53,7 @@ class WatchToggle extends Component
             $existing->delete();
             $this->watching = false;
         } else {
-            // Pressed twice, or on two screens, at the same moment: watched once, and nobody sees an error.
-            Watchlist::createOrFirst(['user_id' => $userId, 'auction_id' => $auction->id]);
+            Watchlist::watch($userId, $auction->id);
             $this->watching = true;
         }
     }
