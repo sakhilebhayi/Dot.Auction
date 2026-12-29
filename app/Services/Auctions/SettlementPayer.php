@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Paystack\PaymentGatewayException;
 use App\Services\Paystack\PaystackClient;
 use App\Services\Paystack\PaystackConfig;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -90,7 +91,7 @@ class SettlementPayer
             ]);
 
             return [$payment, $locked];
-        });
+        }, TakeTurns::TRIES);
 
         if ($payment->authorization_url !== null) {
             return $payment;
@@ -135,7 +136,7 @@ class SettlementPayer
             $fresh->forceFill(['authorization_url' => $result->authorizationUrl])->save();
 
             return $fresh;
-        });
+        }, TakeTurns::TRIES);
     }
 
     /** Seconds an attempt without a checkout link counts as "being prepared" by another request. */

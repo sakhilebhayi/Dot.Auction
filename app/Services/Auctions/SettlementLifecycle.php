@@ -11,6 +11,7 @@ use App\Notifications\SettlementOverdueNotification;
 use App\Notifications\SettlementPaymentOpenedNotification;
 use App\Services\Paystack\PaystackConfig;
 use App\Support\SafeNotify;
+use App\Support\TakeTurns;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -70,7 +71,7 @@ class SettlementLifecycle
                 });
 
                 return 1;
-            });
+            }, TakeTurns::TRIES);
         }
 
         return $moved;
@@ -117,7 +118,7 @@ class SettlementLifecycle
                 });
 
                 return 1;
-            });
+            }, TakeTurns::TRIES);
         }
 
         return $started;
@@ -177,6 +178,6 @@ class SettlementLifecycle
             });
 
             return $locked;
-        });
+        }, TakeTurns::TRIES);
     }
 }

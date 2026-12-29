@@ -8,6 +8,7 @@ use App\Models\Bid;
 use App\Models\SettlementPayment;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\TakeTurns;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -111,6 +112,9 @@ class AccountEraser
         DB::transaction(function () use ($user) {
             $locked = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
+            // Held before the obstacles are read: a draft that is being published at this moment is a live listing, not a draft.
+            $drafts = Auction::query()->where('seller_id', $locked->id)->where('status', 'draft')->lockForUpdate()->get();
+
             $reasons = $this->obstacles($locked);
             if ($reasons !== []) {
                 throw new AccountDeletionBlocked($reasons);
@@ -118,7 +122,7 @@ class AccountEraser
 
             // Unpublished drafts can have no bids, no settlement and no watchers: they go (through the model, so the
             // photo files are removed once this commits).
-            Auction::query()->where('seller_id', $locked->id)->where('status', 'draft')->get()->each->delete();
+            $drafts->each->delete();
 
             $locked->teams()->detach();
             $locked->ownedTeams->each(fn ($team) => $this->deletesTeams->delete($team));
@@ -157,7 +161,7 @@ class AccountEraser
                 'profile_photo_path' => null,
                 'current_team_id' => null,
             ])->save();
-        });
+        }, TakeTurns::TRIES);
     }
 
     public static function placeholderEmail(User $user): string

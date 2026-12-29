@@ -4,6 +4,8 @@ namespace App\Services\Auctions;
 
 use App\Models\Auction;
 use App\Models\User;
+use App\Support\BidIntegrity;
+use App\Support\TakeTurns;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -38,20 +40,26 @@ class ListingManager
 
         $this->assertSound($data, $startsAt);
 
-        return Auction::forceCreate([
-            'seller_id' => $seller->getKey(),
-            'category_id' => $data['category_id'],
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
-            'starting_price' => $data['starting_price'],
-            'current_price' => $data['starting_price'],
-            'reserve_price' => $data['reserve_price'] ?? null,
-            'buy_now_price' => $data['buy_now_price'] ?? null,
-            'bid_increment' => $data['bid_increment'],
-            'status' => 'draft',
-            'starts_at' => $startsAt,
-            'ends_at' => $data['ends_at'],
-        ]);
+        return DB::transaction(function () use ($seller, $data, $startsAt) {
+            if (! BidIntegrity::hasAccount($seller)) {
+                throw new ListingRejected('This account has been deleted.');
+            }
+
+            return Auction::forceCreate([
+                'seller_id' => $seller->getKey(),
+                'category_id' => $data['category_id'],
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'starting_price' => $data['starting_price'],
+                'current_price' => $data['starting_price'],
+                'reserve_price' => $data['reserve_price'] ?? null,
+                'buy_now_price' => $data['buy_now_price'] ?? null,
+                'bid_increment' => $data['bid_increment'],
+                'status' => 'draft',
+                'starts_at' => $startsAt,
+                'ends_at' => $data['ends_at'],
+            ]);
+        }, TakeTurns::TRIES);
     }
 
     /**
@@ -106,7 +114,7 @@ class ListingManager
             ])->save();
 
             return $locked;
-        });
+        }, TakeTurns::TRIES);
     }
 
     /**
@@ -135,7 +143,7 @@ class ListingManager
             ])->save();
 
             return $locked;
-        });
+        }, TakeTurns::TRIES);
     }
 
     /**
@@ -161,7 +169,7 @@ class ListingManager
             $locked->forceFill(['status' => 'cancelled'])->save();
 
             return $locked;
-        });
+        }, TakeTurns::TRIES);
     }
 
     /**
@@ -177,7 +185,7 @@ class ListingManager
             }
 
             $locked->delete();
-        });
+        }, TakeTurns::TRIES);
     }
 
     private function lock(Auction|int $auction): Auction

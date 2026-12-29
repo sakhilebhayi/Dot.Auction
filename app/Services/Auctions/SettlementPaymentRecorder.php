@@ -9,6 +9,7 @@ use App\Notifications\SettlementPaidNotification;
 use App\Notifications\SettlementRefundedNotification;
 use App\Services\Paystack\VerifiedTransaction;
 use App\Support\SafeNotify;
+use App\Support\TakeTurns;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -132,7 +133,7 @@ class SettlementPaymentRecorder
             });
 
             return self::PAID;
-        });
+        }, TakeTurns::TRIES);
     }
 
     public const REFUNDED = 'refunded';
@@ -211,7 +212,7 @@ class SettlementPaymentRecorder
             }
 
             return self::REFUNDED;
-        });
+        }, TakeTurns::TRIES);
     }
 
     private function event(?AuctionSettlement $settlement, string $type, string $note): void
