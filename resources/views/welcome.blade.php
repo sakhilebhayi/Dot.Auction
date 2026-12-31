@@ -20,6 +20,12 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dot-roboto" data-dh-theme-class="dark" data-dh-theme-key="dot-theme">
 <head>
     @include('layouts.partials.head', ['title' => null, 'description' => 'Dot.Auction lists every lot with its price, bid step and closing time, and says plainly where each sale stands.'])
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Dot.Auction">
+    <meta property="og:title" content="Dot.Auction: bid on lots until the hammer falls">
+    <meta property="og:description" content="Dot.Auction lists every lot with its price, bid step and closing time, and says plainly where each sale stands.">
+    <meta property="og:url" content="{{ url('/') }}">
+    @include('partials.share-image')
 </head>
 <body class="wl-body">
     <a class="skip-link" href="#main">Skip to main content</a>
