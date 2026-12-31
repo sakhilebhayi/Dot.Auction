@@ -272,7 +272,8 @@ class LotPageOutcomeTest extends TestCase
         $lot = substr($html, (int) strpos($html, 'class="lot-wrap"'), (int) strpos($html, '</main>') - (int) strpos($html, 'class="lot-wrap"'));
         // The only inline style in the lot markup is the rail's custom property (--p, --o): data for the kit's closing rail, not decoration.
         $this->assertDoesNotMatchRegularExpression('/style="(?!--[po]: )/', $lot);
-        $this->assertDoesNotMatchRegularExpression('/#[0-9a-fA-F]{3,8}\b|\bon(click|change|submit)=/', $lot);
+        // Not after an &: a made-up seller called O'Kon is written O&#039;Kon, which is an apostrophe and not a colour.
+        $this->assertDoesNotMatchRegularExpression('/(?<!&)#[0-9a-fA-F]{3,8}\b|\bon(click|change|submit)=/', $lot);
     }
 
     public function test_the_gallery_is_labelled_sized_lazy_and_served_by_the_private_route(): void
